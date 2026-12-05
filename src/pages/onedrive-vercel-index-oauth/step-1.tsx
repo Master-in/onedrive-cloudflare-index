@@ -16,22 +16,22 @@ export default function OAuthStep1() {
   const { t } = useTranslation()
 
   return (
-    <div className="flex min-h-screen flex-col items-center justify-center bg-white dark:bg-gray-900">
+    <div className="mi-shell">
       <Head>
         <title>{t('OAuth Step 1 - {{title}}', { title: siteConfig.title })}</title>
       </Head>
 
-      <main className="flex w-full flex-1 flex-col bg-gray-50 dark:bg-gray-800">
-        <Navbar />
+      <Navbar />
+      <main className="mi-wrap mi-main mi-setup">
 
-        <div className="mx-auto w-full max-w-5xl p-4">
-          <div className="rounded bg-white p-3 dark:bg-gray-900 dark:text-gray-100">
+        <div className="w-full">
+          <div className="mi-setup-card">
             <div className="mx-auto w-52">
               <Image src="/images/fabulous-fireworks.png" width={912} height={912} alt="fabulous fireworks" priority />
             </div>
-            <h3 className="mb-4 text-center text-xl font-medium">
+            <h1 className="mb-4 text-center text-2xl font-bold">
               {t('Welcome to your new onedrive-vercel-index 🎉')}
-            </h3>
+            </h1>
 
             <h3 className="mt-4 mb-2 text-lg font-medium">{t('Step 1/3: Preparations')}</h3>
 
@@ -65,7 +65,14 @@ export default function OAuthStep1() {
               </Trans>
             </p>
 
-            <div className="my-4 overflow-hidden">
+            {!apiConfig.clientId && (
+              <p className="py-1 text-sm font-medium text-red-400">
+                <FontAwesomeIcon icon="exclamation-circle" className="mr-1" />
+                {t('No app ID is configured yet. Set NEXT_PUBLIC_MS_CLIENT_ID and MS_CLIENT_SECRET, redeploy, then restart this setup.')}
+              </p>
+            )}
+
+            <div className="my-4 overflow-x-auto">
               <table className="min-w-full table-auto">
                 <tbody>
                   <tr className="border-y bg-white dark:border-gray-700 dark:bg-gray-900">
@@ -81,7 +88,17 @@ export default function OAuthStep1() {
                       CLIENT_SECRET*
                     </td>
                     <td className="whitespace-nowrap py-1 px-3 text-gray-500 dark:text-gray-400">
-                      <code className="font-mono text-sm">{apiConfig.obfuscatedClientSecret}</code>
+                      <code className="font-mono text-sm">
+                        {t('server-side only, never shown to the browser (MS_CLIENT_SECRET)')}
+                      </code>
+                    </td>
+                  </tr>
+                  <tr className="border-y bg-white dark:border-gray-700 dark:bg-gray-900">
+                    <td className="bg-gray-50 py-1 px-3 text-left text-xs font-medium uppercase tracking-wider text-gray-700 dark:bg-gray-800 dark:text-gray-400">
+                      OWNER
+                    </td>
+                    <td className="whitespace-nowrap py-1 px-3 text-gray-500 dark:text-gray-400">
+                      <code className="font-mono text-sm">{siteConfig.userPrincipalName}</code>
                     </td>
                   </tr>
                   <tr className="border-y bg-white dark:border-gray-700 dark:bg-gray-900">
@@ -122,15 +139,15 @@ export default function OAuthStep1() {
 
             <p className="py-1 text-sm font-medium">
               <Trans>
-                <FontAwesomeIcon icon="exclamation-triangle" className="mr-1 text-yellow-400" /> If you see anything
-                missing or incorrect, you need to reconfigure{' '}
-                <code className="font-mono text-xs">/config/api.config.js</code> and redeploy this instance.
+                <FontAwesomeIcon icon="exclamation-triangle" className="mr-1 text-yellow-400" /> If anything is
+                missing or incorrect, set the matching environment variables in your deployment (public values must be
+                rebuilt, the secret must stay server-side) and redeploy this instance.
               </Trans>
             </p>
 
             <div className="mb-2 mt-6 text-right">
               <button
-                className="rounded-lg bg-gradient-to-r from-cyan-500 to-blue-500 px-4 py-2.5 text-center text-sm font-medium text-white hover:bg-gradient-to-bl focus:ring-4 focus:ring-cyan-300 dark:focus:ring-cyan-800"
+                className="mi-button mi-primary ml-auto"
                 onClick={() => {
                   router.push('/onedrive-vercel-index-oauth/step-2')
                 }}

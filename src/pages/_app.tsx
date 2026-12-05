@@ -123,7 +123,7 @@ library.add(
 function MyApp({ Component, pageProps }: AppProps) {
   return (
     <>
-      <NextNProgress height={1} color="rgb(156, 163, 175, 0.9)" options={{ showSpinner: false }} />
+      <NextNProgress height={2} color="var(--mi-primary)" options={{ showSpinner: false }} />
       <Analytics />
       <Component {...pageProps} />
     </>

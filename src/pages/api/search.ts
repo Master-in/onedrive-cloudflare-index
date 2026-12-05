@@ -1,62 +1,50 @@
 import axios from 'axios'
 import type { NextApiRequest, NextApiResponse } from 'next'
 
-import { encodePath, getAccessToken } from '.'
+import { encodePath, getAccessToken, getAuthTokenPath } from '.'
 import apiConfig from '../../../config/api.config'
 import siteConfig from '../../../config/site.config'
-
-/**
- * Sanitize the search query
- *
- * @param query User search query, which may contain special characters
- * @returns Sanitised query string, which:
- * - encodes the '<' and '>' characters,
- * - replaces '?' and '/' characters with ' ',
- * - replaces ''' with ''''
- * Reference: https://stackoverflow.com/questions/41491222/single-quote-escaping-in-microsoft-graph.
- */
-function sanitiseQuery(query: string): string {
-  const sanitisedQuery = query
-    .replace(/'/g, "''")
-    .replace('<', ' &lt; ')
-    .replace('>', ' &gt; ')
-    .replace('?', ' ')
-    .replace('/', ' ')
-  return encodeURIComponent(sanitisedQuery)
-}
+import { publishedItemPath, validItemId } from '../../utils/graphItemPath'
+import type { OdSearchResult } from '../../types'
 
 export default async function handler(req: NextApiRequest, res: NextApiResponse) {
-  // Get access token from storage
+  res.setHeader('Cache-Control', 'private, no-store')
+  const { q } = req.query
+  if (typeof q !== 'string' || !q.trim()) return res.status(200).json([])
+
   const accessToken = await getAccessToken()
-
-  // Query parameter from request
-  const { q: searchQuery = '' } = req.query
-
-  // Set edge function caching for faster load times, check docs:
-  // https://vercel.com/docs/concepts/functions/edge-caching
-  res.setHeader('Cache-Control', apiConfig.cacheControlHeader)
-
-  if (typeof searchQuery === 'string') {
-    // Construct Microsoft Graph Search API URL, and perform search only under the base directory
-    const searchRootPath = encodePath('/')
-    const encodedPath = searchRootPath === '' ? searchRootPath : searchRootPath + ':'
-
-    const searchApi = `${apiConfig.driveApi}/root${encodedPath}/search(q='${sanitiseQuery(searchQuery)}')`
-
-    try {
-      const { data } = await axios.get(searchApi, {
-        headers: { Authorization: `Bearer ${accessToken}` },
-        params: {
-          select: 'id,name,file,folder,parentReference',
-          top: siteConfig.maxItems,
-        },
-      })
-      res.status(200).json(data.value)
-    } catch (error: any) {
-      res.status(error?.response?.status ?? 500).json({ error: error?.response?.data ?? 'Internal server error.' })
+  if (!accessToken) return res.status(403).json({ error: 'No access token.' })
+  const headers = { Authorization: `Bearer ${accessToken}` }
+  const root = encodePath('/')
+  const query = encodeURIComponent(q.replace(/'/g, "''").replace(/[?/]/g, ' '))
+  const searchUrl = `${apiConfig.driveApi}/root${root ? root + ':' : ''}/search(q='${query}')`
+  try {
+    const { data } = await axios.get(searchUrl, {
+      headers,
+      params: { $select: 'id,name,file,folder,parentReference', $top: siteConfig.maxItems },
+    })
+    const items: OdSearchResult = data.value
+    // Some business drives omit parentReference.path on search. Resolve it before disclosing the name;
+    // the UI previously performed one /api/item request for each such row after receiving results.
+    const unresolved = items.filter(i => !i.parentReference?.path && validItemId(i.id))
+    for (let start = 0; start < unresolved.length; start += 20) {
+      const group = unresolved.slice(start, start + 20)
+      const requests = group.map((item, i) => ({
+        id: String(i), method: 'GET', url: `/me/drive/items/${encodeURIComponent(item.id)}?$select=id,parentReference`,
+      }))
+      const { data: batch } = await axios.post(apiConfig.driveApi.replace(/\/me\/drive$/, '/$batch'), { requests }, { headers })
+      for (const reply of batch.responses) {
+        const item = group[Number(reply.id)]
+        if (item && reply.status === 200 && reply.body?.id === item.id) item.parentReference = reply.body.parentReference
+      }
     }
-  } else {
-    res.status(200).json([])
+    const visible = items.filter(item => {
+      const path = publishedItemPath(item)
+      return path !== null && !getAuthTokenPath(path)
+    })
+    res.setHeader('Cache-Control', apiConfig.cacheControlHeader)
+    return res.status(200).json(visible)
+  } catch (error: any) {
+    return res.status(error?.response?.status ?? 500).json({ error: 'Search request failed.' })
   }
-  return
 }

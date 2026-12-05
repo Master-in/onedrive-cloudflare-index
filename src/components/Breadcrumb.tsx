@@ -1,61 +1,35 @@
-import type { ParsedUrlQuery } from 'querystring'
-
 import Link from 'next/link'
+import { useEffect, useRef } from 'react'
 import { FontAwesomeIcon } from '@fortawesome/react-fontawesome'
 import { useTranslation } from 'next-i18next'
 
-const HomeCrumb = () => {
+export default function Breadcrumb({ segments }: { segments: string[] }) {
   const { t } = useTranslation()
+  const trail = useRef<HTMLOListElement>(null)
+  const path = segments.join('/')
+  useEffect(() => {
+    if (trail.current) trail.current.scrollLeft = trail.current.scrollWidth
+  }, [path])
 
   return (
-    <Link href="/" className="flex items-center">
-      <FontAwesomeIcon className="h-3 w-3" icon={['far', 'flag']} />
-      <span className="ml-2 font-medium">{t('Home')}</span>
-    </Link>
-  )
-}
-
-const Breadcrumb: React.FC<{ query?: ParsedUrlQuery }> = ({ query }) => {
-  if (query) {
-    const { path } = query
-    if (Array.isArray(path)) {
-      // We are rendering the path in reverse, so that the browser automatically scrolls to the end of the breadcrumb
-      // https://stackoverflow.com/questions/18614301/keep-overflow-div-scrolled-to-bottom-unless-user-scrolls-up/18614561
-      return (
-        <ol className="no-scrollbar inline-flex flex-row-reverse items-center gap-1 overflow-x-scroll text-sm text-gray-600 dark:text-gray-300 md:gap-3">
-          {path
-            .slice(0)
-            .reverse()
-            .map((p: string, i: number) => (
-              <li key={i} className="flex flex-shrink-0 items-center">
-                <FontAwesomeIcon className="h-3 w-3" icon="angle-right" />
-                <Link
-                  href={`/${path
-                    .slice(0, path.length - i)
-                    .map(p => encodeURIComponent(p))
-                    .join('/')}`}
-                  passHref
-                  className={`ml-1 transition-all duration-75 hover:opacity-70 md:ml-3 ${
-                    i == 0 && 'pointer-events-none opacity-80'
-                  }`}
-                >
-                  {p}
-                </Link>
-              </li>
-            ))}
-          <li className="flex-shrink-0 transition-all duration-75 hover:opacity-80">
-            <HomeCrumb />
+    <nav className="mi-crumbs" aria-label={t('Location')}>
+      <ol ref={trail} className="no-scrollbar">
+        <li>
+          <Link href="/" aria-current={segments.length === 0 ? 'page' : undefined}>
+            <FontAwesomeIcon icon="home" /> {t('Home')}
+          </Link>
+        </li>
+        {segments.map((segment, i) => (
+          <li key={i}>
+            <FontAwesomeIcon className="mi-separator" icon="angle-right" />
+            {i === segments.length - 1 ? (
+              <span aria-current="page">{segment}</span>
+            ) : (
+              <Link href={'/' + segments.slice(0, i + 1).map(encodeURIComponent).join('/')}>{segment}</Link>
+            )}
           </li>
-        </ol>
-      )
-    }
-  }
-
-  return (
-    <div className="text-sm text-gray-600 transition-all duration-75 hover:opacity-80 dark:text-gray-300">
-      <HomeCrumb />
-    </div>
+        ))}
+      </ol>
+    </nav>
   )
 }
-
-export default Breadcrumb

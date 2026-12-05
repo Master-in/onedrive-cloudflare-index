@@ -7,33 +7,50 @@ import { useTranslation, Trans } from 'next-i18next'
 import { serverSideTranslations } from 'next-i18next/serverSideTranslations'
 
 import siteConfig from '../../../config/site.config'
+import apiConfig from '../../../config/api.config'
 import Navbar from '../../components/Navbar'
 import Footer from '../../components/Footer'
 import { LoadingIcon } from '../../components/Loading'
-import { extractAuthCodeFromRedirected, generateAuthorisationUrl } from '../../utils/oAuthHandler'
+import { OAUTH_ENDPOINT, checkCallbackUrl, submitRedirectUrl } from '../../utils/oauthSetup'
 
 export default function OAuthStep2() {
   const router = useRouter()
 
-  const [oAuthRedirectedUrl, setOAuthRedirectedUrl] = useState('')
-  const [authCode, setAuthCode] = useState('')
-  const [buttonLoading, setButtonLoading] = useState(false)
+  const [redirectedUrl, setRedirectedUrl] = useState('')
+  const [submitting, setSubmitting] = useState(false)
+  const [message, setMessage] = useState<string | null>(null)
 
   const { t } = useTranslation()
 
-  const oAuthUrl = generateAuthorisationUrl()
+  const callback = checkCallbackUrl(redirectedUrl, apiConfig.redirectUri)
+  const configured = Boolean(apiConfig.clientId)
+
+  const finish = async () => {
+    if (!callback.ok) {
+      setMessage(callback.message)
+      return
+    }
+    setMessage(null)
+    setSubmitting(true)
+    const outcome = await submitRedirectUrl(redirectedUrl.trim())
+    if (outcome.ok) {
+      router.push('/onedrive-vercel-index-oauth/step-3?status=done')
+      return
+    }
+    setSubmitting(false)
+    setMessage(outcome.message)
+  }
 
   return (
-    <div className="flex min-h-screen flex-col items-center justify-center bg-white dark:bg-gray-900">
+    <div className="mi-shell">
       <Head>
         <title>{t('OAuth Step 2 - {{title}}', { title: siteConfig.title })}</title>
       </Head>
 
-      <main className="flex w-full flex-1 flex-col bg-gray-50 dark:bg-gray-800">
-        <Navbar />
-
-        <div className="mx-auto w-full max-w-5xl p-4">
-          <div className="rounded bg-white p-3 dark:bg-gray-900 dark:text-gray-100">
+      <Navbar />
+      <main className="mi-wrap mi-main mi-setup">
+        <div className="w-full">
+          <div className="mi-setup-card">
             <div className="mx-auto w-52">
               <Image
                 src="/images/fabulous-come-back-later.png"
@@ -43,11 +60,11 @@ export default function OAuthStep2() {
                 priority
               />
             </div>
-            <h3 className="mb-4 text-center text-xl font-medium">
+            <h1 className="mb-4 text-center text-2xl font-bold">
               {t('Welcome to your new onedrive-vercel-index 🎉')}
-            </h3>
+            </h1>
 
-            <h3 className="mt-4 mb-2 text-lg font-medium">{t('Step 2/3: Get authorisation code')}</h3>
+            <h3 className="mt-4 mb-2 text-lg font-medium">{t('Step 2/3: Authorise with Microsoft')}</h3>
 
             <p className="py-1 text-sm font-medium text-red-400">
               <Trans>
@@ -56,29 +73,39 @@ export default function OAuthStep2() {
               </Trans>
             </p>
 
-            <div
-              className="relative my-2 cursor-pointer rounded border border-gray-500/50 bg-gray-50 font-mono text-sm hover:opacity-80 dark:bg-gray-800"
-              onClick={() => {
-                window.open(oAuthUrl)
-              }}
+            {!configured && (
+              <p className="py-1 text-sm font-medium text-yellow-400">
+                <FontAwesomeIcon icon="exclamation-triangle" className="mr-1" />
+                {t(
+                  'This deployment has no app ID yet. Set NEXT_PUBLIC_MS_CLIENT_ID and MS_CLIENT_SECRET, then redeploy before authorising.'
+                )}
+              </p>
+            )}
+
+            <p className="py-1">
+              {t(
+                'The sign-in runs on the server: it creates a one-time state and PKCE verifier, redirects to Microsoft, and keeps the whole exchange out of this page.'
+              )}
+            </p>
+
+            <a
+              href={OAUTH_ENDPOINT}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="relative my-2 block cursor-pointer rounded border border-gray-500/50 bg-gray-50 font-mono text-sm hover:opacity-80 dark:bg-gray-800"
             >
               <div className="absolute top-0 right-0 p-1 opacity-60">
                 <FontAwesomeIcon icon="external-link-alt" />
               </div>
               <pre className="overflow-x-auto whitespace-pre-wrap p-2">
-                <code>{oAuthUrl}</code>
+                <code>{OAUTH_ENDPOINT}</code>
               </pre>
-            </div>
+            </a>
 
             <p className="py-1">
-              <Trans>
-                The OAuth link for getting the authorisation code has been created. Click on the link above to get the{' '}
-                <b className="underline decoration-yellow-400 decoration-wavy">authorisation code</b>. Your browser will
-                {/* eslint-disable-next-line react/no-unescaped-entities */}
-                open a new tab to Microsoft's account login page. After logging in and authenticating with your
-                Microsoft account, you will be redirected to a blank page on localhost. Paste{' '}
-                <b className="underline decoration-teal-500 decoration-wavy">the entire redirected URL</b> down below.
-              </Trans>
+              {t(
+                'Open the link to sign in with the Microsoft account that owns this drive. Your browser leaves this site, so keep this tab open: after consent it lands on the redirect address, which you paste below.'
+              )}
             </p>
 
             <div className="my-4 mx-auto w-2/3 overflow-hidden rounded">
@@ -87,47 +114,40 @@ export default function OAuthStep2() {
 
             <input
               className={`my-2 w-full flex-1 rounded border bg-gray-50 p-2 font-mono text-sm font-medium focus:outline-none focus:ring dark:bg-gray-800 dark:text-white ${
-                authCode
+                callback.ok
                   ? 'border-green-500/50 focus:ring-green-500/30 dark:focus:ring-green-500/40'
                   : 'border-red-500/50 focus:ring-red-500/30 dark:focus:ring-red-500/40'
               }`}
               autoFocus
               type="text"
-              placeholder="http://localhost/?code=M.R3_BAY.c0..."
-              value={oAuthRedirectedUrl}
+              placeholder={apiConfig.redirectUri + '/?code=...'}
+              value={redirectedUrl}
               onChange={e => {
-                setOAuthRedirectedUrl(e.target.value)
-                setAuthCode(extractAuthCodeFromRedirected(e.target.value))
+                setRedirectedUrl(e.target.value)
+                setMessage(null)
               }}
             />
 
-            <p className="py-1">{t('The authorisation code extracted is:')}</p>
+            <p className="py-1">{t('The redirect address you pasted is:')}</p>
             <p className="my-2 overflow-hidden truncate rounded border border-gray-400/20 bg-gray-50 p-2 font-mono text-sm opacity-80 dark:bg-gray-800">
-              {authCode ?? <span className="animate-pulse">{t('Waiting for code...')}</span>}
+              {callback.ok ? t('✅ Address accepted, it can be submitted.') : t('❌ Paste the full redirect address.')}
             </p>
 
-            <p>
-              {authCode
-                ? t('✅ You can now proceed onto the next step: requesting your access token and refresh token.')
-                : t('❌ No valid code extracted.')}
-            </p>
+            {message && (
+              <p className="py-1 text-sm font-medium text-red-400" role="alert">
+                <FontAwesomeIcon icon="exclamation-circle" className="mr-1" /> {t(message)}
+              </p>
+            )}
 
             <div className="mb-2 mt-6 text-right">
-              <button
-                className="rounded-lg bg-gradient-to-br from-green-500 to-cyan-400 px-4 py-2.5 text-center text-sm font-medium text-white hover:bg-gradient-to-bl focus:ring-4 focus:ring-green-200 disabled:cursor-not-allowed disabled:grayscale dark:focus:ring-green-800"
-                disabled={authCode === ''}
-                onClick={() => {
-                  setButtonLoading(true)
-                  router.push({ pathname: '/onedrive-vercel-index-oauth/step-3', query: { authCode } })
-                }}
-              >
-                {buttonLoading ? (
+              <button className="mi-button mi-primary ml-auto" disabled={!callback.ok || submitting} onClick={finish}>
+                {submitting ? (
                   <>
-                    <span>{t('Requesting tokens')}</span> <LoadingIcon className="ml-1 inline h-4 w-4 animate-spin" />
+                    <span>{t('Authorising')}</span> <LoadingIcon className="ml-1 inline h-4 w-4 animate-spin" />
                   </>
                 ) : (
                   <>
-                    <span>{t('Get tokens')}</span> <FontAwesomeIcon icon="arrow-right" />
+                    <span>{t('Finish setup')}</span> <FontAwesomeIcon icon="arrow-right" />
                   </>
                 )}
               </button>

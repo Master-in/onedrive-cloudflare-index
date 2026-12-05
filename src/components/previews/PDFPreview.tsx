@@ -2,7 +2,7 @@ import { useRouter } from 'next/router'
 import { getBaseUrl } from '../../utils/getBaseUrl'
 import { getStoredToken } from '../../utils/protectedRouteHandler'
 import DownloadButtonGroup from '../DownloadBtnGtoup'
-import { DownloadBtnContainer } from './Containers'
+import { PreviewContainer, DownloadBtnContainer } from './Containers'
 
 const PDFEmbedPreview: React.FC<{ file: any }> = ({ file }) => {
   const { asPath } = useRouter()
@@ -15,9 +15,9 @@ const PDFEmbedPreview: React.FC<{ file: any }> = ({ file }) => {
 
   return (
     <div>
-      <div className="w-full overflow-hidden rounded" style={{ height: '90vh' }}>
-        <iframe src={url} frameBorder="0" width="100%" height="100%"></iframe>
-      </div>
+      <PreviewContainer>
+        <iframe title={file.name} src={url} className="w-full rounded-xl border-0" style={{ height: '82vh' }} />
+      </PreviewContainer>
       <DownloadBtnContainer>
         <DownloadButtonGroup />
       </DownloadBtnContainer>

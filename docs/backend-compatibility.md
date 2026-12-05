@@ -1,0 +1,92 @@
+# Graph / OAuth backend compatibility
+
+**Evidence levels:** The links below are published API contracts. The checks in this repository exercise handlers with fake HTTP and Redis, not a Microsoft account. Neither a working tenant, a deployed CDN, the historical shared app registration, nor any third-party deployment was probed.
+
+## Graph v1.0: keep the endpoints, fix their use
+
+| Application response | Microsoft contract | Offline behavior checked |
+| --- | --- | --- |
+| `GET /api` → `{file}` or `{folder,next?}` | [Get driveItem](https://learn.microsoft.com/en-us/graph/api/driveitem-get?view=graph-rest-1.0), [list children](https://learn.microsoft.com/en-us/graph/api/driveitem-list-children?view=graph-rest-1.0), [path addressing](https://learn.microsoft.com/en-us/graph/onedrive-addressing-driveitems) | Encode individual path segments, retain slashes and Graph's colons, use documented `$select/$top/$orderby`. Root and continuation: **1 instead of 2 Graph calls**. Nested first page: 1 for a file, 2 for a folder (type not known yet). |
+| `GET /api/raw`, alias `/api/name/…`, legacy `/api?raw=true` | [Download file content](https://learn.microsoft.com/en-us/graph/api/driveitem-get-content?view=graph-rest-1.0) | Keep redirect to a short-lived preauthenticated URL; optional raw proxy for files strictly below 4 MiB. Proxy forwards representation headers, not origin CDN/cache directives. Treat redirect URLs as credentials; never log them. |
+| `GET /api/thumbnail` → redirect | [List thumbnails](https://learn.microsoft.com/en-us/graph/api/driveitem-list-thumbnails?view=graph-rest-1.0) | small/medium/large; missing rendition is a handled response, not a thrown exception. |
+| `GET /api/search?q=…` → array, `GET /api/item?id=…` → metadata | [Search driveItems](https://learn.microsoft.com/en-us/graph/api/driveitem-search?view=graph-rest-1.0), [itemReference.path](https://learn.microsoft.com/en-us/graph/api/resources/itemreference?view=graph-rest-1.0), [JSON batching](https://learn.microsoft.com/en-us/graph/json-batching) | Only return in-root paths. Search never returns protected hits; individual item lookup enforces the path password. When business search omits parent paths, resolve up to 20 per batch; 21 missing paths take 1 search + 2 batch requests, not 1 search + 21 item requests. Unresolved hits are not disclosed. Search remains a single page, not an exhaustive drive scan. |
+
+[Graph paging](https://learn.microsoft.com/en-us/graph/paging) recommends following the entire opaque next link. For the existing frontend's token-only interface, this adapter supports the documented driveItem children `$skipToken`: parse it by query key, preserve its transport encoding, and use it only with the locally constructed, authorized path and original options. A different continuation format is not silently treated as end-of-list; a client-supplied URL is never fetched with the bearer token. Use the same path and sort on subsequent requests.
+
+[Vercel cache controls](https://vercel.com/docs/caching/cache-control-headers): only successful public results opt into shared caching. Protected listing, item, thumbnail and proxy (including denials) use `private, no-store`; missing passwords skip both password-file requests. A previously public file may already have a cached representation or an issued download URL: changing protection does not retroactively invalidate it. Purge old CDN entries when changing visibility. A password is not DRM for files a user already downloaded.
+
+## What changed, what stayed, what is untested
+
+| Item | Baseline (bc82aff) | Now | Evidence |
+| --- | --- | --- | --- |
+| `$select` / `$top` sent as `select` / `top` | silently ignored by Graph | correct OData names | request-shape assertions in the suite |
+| Root folder listing | metadata call + children call = **2 Graph calls** | **1 Graph call** | `counters`/`calls.length === 1` |
+| Nested first page | metadata call + children call = 2 | **1** for a file (metadata only), **2** for a folder | test asserts 2, then 1 with a continuation |
+| Continuation token | `nextLink.match(/&\$skiptoken=(.+)/)` — crashes when a link uses `?$skiptoken=` | parsed by query key, transport form preserved, client URL never fetched | token round-trip test |
+| Token fetch | two sequential Redis `GET`s | **one `MGET`** | `counters.reads === 1` |
+| Token write | two unguarded `SET`s (partial write possible) | one `MULTI`/`EXEC`, error-checked | invalid-grant / rotation tests |
+| Search rows missing `parentReference.path` | frontend issued **1 `/api/item` request per row** | resolved in **`$batch` groups of 20** (21 rows → 1 search + 2 batch calls) | test asserts 3 calls total |
+| Protected paths | `no-cache` (still shared-cacheable) | `private, no-store`, password file only fetched when a token is present | denial test asserts 0 content calls |
+| Client-supplied secret | AES-“obfuscated” `clientSecret` in `config/api.config.js`, shipped to the browser | removed; `MS_CLIENT_SECRET` server-only | config diff |
+
+Kept deliberately: the `/api`, `/api/raw`, `/api/thumbnail`, `/api/search`, `/api/item` response shapes and the `/api/name/[name]` alias; the redirect (not proxy) default for downloads; the `od-protected-token` header plus the legacy `odpt` query parameter, because `f-16 ≤ 4 MiB` previews such as `VideoPreview`/`ImagePreview` load `/api/raw` as a subresource and cannot set a header.
+
+Not verified here, and still needing a tenant: consent with the configured account type, legacy/shared app registration availability, national clouds, Redis/TLS reachability, Vercel CDN behaviour, and the protected-thumbnail redirect (a browser image request cannot carry `odpt`, so a protected thumbnail is expected to prompt rather than render).
+## Verification
+
+With Node 24, no installed application dependencies, Redis account, credentials or network are required for these commands:
+
+```sh
+node tests/backend-compatibility.test.mjs   # backend handlers: 12 tests
+node tests/oauth-setup.test.mjs             # wizard helpers against the same handler: 5 tests
+node src/components/fileBrowserLinks.test.cjs  # client URL building: 4 tests
+```
+
+Both files import the real TS modules and replace only network, storage and framework middleware dependencies. Counts are data-plane request counts, not benchmarks for latency, quota consumption or real CDN hits.
+
+## Setup flow: server-side PKCE replaces the client wizard
+
+`GET /api/oauth` sets a 24-byte `state` and a PKCE `code_verifier` in the HttpOnly `od-oauth-flow` cookie (600 s, `SameSite=Strict`, `Secure` in production) and redirects to the tenant's `/authorize` with `code_challenge_method=S256`. `POST /api/oauth` accepts only the redirect address the operator pastes back: the origin and path must equal `NEXT_PUBLIC_MS_REDIRECT_URI`, `state` must match the cookie, and a `code` must be present. The exchange runs server-side with `MS_CLIENT_SECRET`; the resulting access token must resolve to the configured owner before either token is written. Contracts: [authorization code flow](https://learn.microsoft.com/en-us/entra/identity-platform/v2-oauth2-auth-code-flow) (official; PKCE is documented there), [reply URL restrictions](https://learn.microsoft.com/en-us/entra/identity-platform/reply-url).
+
+Offline checks (`tests/backend-compatibility.test.mjs`): 302 with `code_challenge_method=S256`, wrong `state` and a foreign origin rejected **with zero network calls**, a different owner rejected with 403 and **zero Redis writes**, missing secret/owner gives 503, non-GET/POST gives 405, and no token material appears in a response body.
+
+### The wizard itself
+
+`/onedrive-vercel-index-oauth/step-1` lists what the deployment is configured with (never the secret), `step-2` is the working path, and `step-3` reports the result. The installer:
+
+1. reads the configuration table — `CLIENT_ID`, `OWNER`, `REDIRECT_URI`, the tenant token endpoint, the Graph base URL and the scope. `CLIENT_SECRET` shows only "server-side only", and `OWNER` shows `NEXT_PUBLIC_USER_PRINCIPLE_NAME`;
+2. opens the `/api/oauth` link, which sets the flow cookie and redirects to Microsoft. The browser leaves the site, so the wizard tab stays open and the operator pastes the address the browser was redirected to;
+3. pastes that address. `src/utils/oauthSetup.ts` checks it client-side (same origin and path as the redirect URI, a `code` and a `state` present) purely to give immediate feedback, then `POST`s `{redirectUrl}` to the **same** `/api/oauth` endpoint — same origin, so the `HttpOnly`, `SameSite=Strict` cookie set by the GET is sent. The server repeats every check and is the authority;
+4. sees one of: success (204, forwarded to `step-3`), 400 "rejected or expired, start again", 403 "not the configured owner", 503 "setup is not configured, set the three variables and redeploy", or a network failure. Nothing echoes a code, token or secret back into the page.
+
+The retired browser flow is gone: `src/utils/oAuthHandler.ts` (the AES-`obfuscateToken` helpers, `generateAuthorisationUrl`, `requestTokenWithAuthCode`, `getAuthPersonInfo`, `sendTokenToServer`) is deleted, and no page posts to `POST /api` any more.
+
+Wizard checks (`tests/oauth-setup.test.mjs`) drive the real page helpers against the real `/api/oauth` handler: `GET` starts the flow with **zero network calls**; the client-side validator rejects a malformed address, a foreign origin, a different path, and a missing code or state; a full `GET` → `POST` round trip with matching `state` stores both tokens after exactly **two** calls (token request + owner check); a foreign owner gives 403 with **zero Redis writes**; a mismatched `state` gives 400 with **zero** further calls; an unset secret gives 503; a thrown `fetch` becomes a visible error, not a success; and the recorded request log contains `/api/oauth` only.
+
+### Deploying this build: what differs from the old instructions
+
+| | Old deployment | This build |
+| --- | --- | --- |
+| App registration | public client with an AES-"obfuscated" secret committed in `config/api.config.js` | Web/confidential app; `MS_CLIENT_SECRET` in the environment only. Rotate any secret that was ever committed |
+| Client ID | hard-coded or `NEXT_PUBLIC_MS_CLIENT_ID` | `NEXT_PUBLIC_MS_CLIENT_ID` (empty by default — set it, then redeploy so the browser build picks it up) |
+| Redirect URI | `http://localhost` from config | `NEXT_PUBLIC_MS_REDIRECT_URI`; register that exact URI on the app. The localhost value still works for the manual paste |
+| Setup path | step 3 exchanged the code in the browser and `POST`ed tokens to `/api` | `step-2` `POST`s the redirect address to `/api/oauth`; the exchange is server-side |
+| Codes and tokens | unit of trust was the browser tab | unit of trust is the server: PKCE verifier + state in an `HttpOnly` cookie |
+| Owner check | browser compared `userPrincipalName` | server compares it before storing anything |
+| Extra service | an external callback service was sometimes used to capture the code | none: same tab, paste the address |
+
+Nothing is tenant-verified: consent, app-registration availability, national clouds and Redis/TLS remain deployment-time checks.
+## Deployment checklist: tenant-owned resources, not just an API URL
+
+- Use a Microsoft account with a provisioned OneDrive, or a work/school account permitted by its tenant. Register a **Web/confidential** app for the account types you intend to support, with a currently valid client credential. The global-cloud default is Microsoft identity platform v2 (`/common/oauth2/v2.0/{authorize,token}`) and Graph v1.0 (`/me/drive`). These are supported contracts, not a warranty that an old shared registration is still enabled, consenting, or safe to use. For a single-tenant registration set `NEXT_PUBLIC_MS_TENANT_ID` to that tenant ID. [Authorization code flow](https://learn.microsoft.com/en-us/entra/identity-platform/v2-oauth2-auth-code-flow) · [National cloud endpoints](https://learn.microsoft.com/en-us/graph/deployments).
+- Configure `NEXT_PUBLIC_MS_CLIENT_ID` (public app ID), `MS_CLIENT_SECRET` (server only), and `NEXT_PUBLIC_USER_PRINCIPLE_NAME` (existing spelling; set your owner's actual **userPrincipalName**, not necessarily the display email). Redeploy after changes to public build-time settings. Do not commit credentials or put a secret into a `NEXT_PUBLIC_` variable. The owner is not a password. Single-tenant deployments should restrict their registration accordingly.
+- Register the **exact redirect URI** (default `http://localhost`, configurable with `NEXT_PUBLIC_MS_REDIRECT_URI`) on the Web app. In the manual localhost flow the operator copies the redirected address; an external callback service is **not** required. Never send the address, codes, tokens, network dumps or issued download links to support. See [redirect URI restrictions](https://learn.microsoft.com/en-us/entra/identity-platform/reply-url). Delegated consent must cover the configured scopes, including profile access for `/me`, file read and `offline_access`; tenant policy may require admin consent. This is not an app-only/client-credentials integration.
+- Provide persistent Redis reachable over TCP/TLS from the function (for example, a TLS-enabled Upstash Redis connection string in `REDIS_URL`, not an HTTP REST endpoint/token). Use a **fresh, isolated** `KV_PREFIX` per deployment/account/app registration, especially when migrating from shared credentials. Never reuse existing unverified token keys. Configure `baseDirectory` and `protectedRoutes` before deployment. [MGET](https://redis.io/docs/latest/commands/mget/) retrieves both token keys in **one** Redis read instead of two; the access TTL and persistent refresh-token update use a transaction. Restrict Redis access and rotate any previously exposed credentials. The instance is not a multi-user token store.
+
+### Manual acceptance (owner runs privately on a disposable, access-controlled deployment)
+
+1. Configure the private environment in the deployment dashboard. Use a non-sensitive test folder and fixture files, including a subfolder with a password. Do not paste real values into examples, chat, screenshots, logs or git. Rebuild and open the site's setup flow over HTTPS. Test consent with the intended account type; confirm a different test owner is rejected without replacing the configured drive.
+2. Load a folder with more items than `maxItems`; paginate and compare names/order, including spaces, Unicode and a literal #. Test a file's raw redirect and thumbnail; record **status only**, not redirect destinations. Repeat with a personal or business tenant as appropriate, and check the search fallback when `parentReference.path` is missing.
+3. Open a protected folder and proxy a small protected fixture with authorization. From a clean browser without the password, confirm the same file still prompts/denies and no response is served from shared cache. Inspect only cache-control/status, never auth headers or full network exports. Check behavior after access-token expiry and after consent revocation (reauthorize); verify Redis TTL/key existence, never the values.
+4. Personal vs. business consent, sovereign clouds, actual app registration/secret expiry, Redis/TLS, deployed proxy limits, and CDN behavior **remain tenant/deployment validation**, not evidence from the offline suite. A revoked/expired grant needs reauthorization, not a Graph API version change. [Refresh-token lifecycle](https://learn.microsoft.com/en-us/entra/identity-platform/refresh-tokens).
+

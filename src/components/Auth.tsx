@@ -1,63 +1,50 @@
 import { FontAwesomeIcon } from '@fortawesome/react-fontawesome'
-
-import Image from 'next/image'
 import { useRouter } from 'next/router'
-import { FC, useState } from 'react'
+import { useState } from 'react'
 import { useTranslation } from 'next-i18next'
-
 import { matchProtectedRoute } from '../utils/protectedRouteHandler'
 import useLocalStorage from '../utils/useLocalStorage'
+import styles from './FileBrowser.module.css'
 
-const Auth: FC<{ redirect: string }> = ({ redirect }) => {
-  const authTokenPath = matchProtectedRoute(redirect)
-
+export default function Auth({ redirect }: { redirect: string }) {
   const router = useRouter()
   const [token, setToken] = useState('')
-  const [_, setPersistedToken] = useLocalStorage(authTokenPath, '')
-
+  const [, setPersistedToken] = useLocalStorage(matchProtectedRoute(redirect), '')
   const { t } = useTranslation()
-
   return (
-    <div className="mx-auto flex max-w-sm flex-col space-y-4 md:my-10">
-      <div className="mx-auto w-3/4 md:w-5/6">
-        <Image src={'/images/fabulous-wapmire-weekdays.png'} alt="authenticate" width={912} height={912} priority />
-      </div>
-      <div className="text-lg font-bold text-gray-900 dark:text-gray-100">{t('Enter Password')}</div>
-
-      <p className="text-sm font-medium text-gray-500">
-        {t('This route (the folder itself and the files inside) is password protected. ') +
-          t('If you know the password, please enter it below.')}
+    <section className={styles.state}>
+      <span className={styles.stateIcon}>
+        <FontAwesomeIcon icon="key" />
+      </span>
+      <h2>
+        <label htmlFor="folder-password">{t('Enter Password')}</label>
+      </h2>
+      <p id="password-hint">
+        {t('This route (the folder itself and the files inside) is password protected. ')}
+        {t('If you know the password, please enter it below.')}
       </p>
-
-      <div className="flex items-center space-x-2">
+      <form
+        className={styles.authForm}
+        onSubmit={event => {
+          event.preventDefault()
+          setPersistedToken(token)
+          router.reload()
+        }}
+      >
         <input
-          className="flex-1 rounded border border-gray-600/10 p-2 font-mono focus:outline-none focus:ring focus:ring-blue-300 dark:bg-gray-600 dark:text-white dark:focus:ring-blue-700"
-          autoFocus
+          className={styles.input}
+          id="folder-password"
+          aria-describedby="password-hint"
+          autoComplete="current-password"
+          required
           type="password"
-          placeholder="************"
           value={token}
-          onChange={e => {
-            setToken(e.target.value)
-          }}
-          onKeyPress={e => {
-            if (e.key === 'Enter' || e.key === 'NumpadEnter') {
-              setPersistedToken(token)
-              router.reload()
-            }
-          }}
+          onChange={event => setToken(event.target.value)}
         />
-        <button
-          className="rounded bg-blue-600 px-4 py-2 text-white hover:bg-blue-500 focus:outline-none focus:ring focus:ring-blue-400"
-          onClick={() => {
-            setPersistedToken(token)
-            router.reload()
-          }}
-        >
+        <button className={[styles.button, styles.primary].join(' ')} type="submit" aria-label={t('Enter Password')}>
           <FontAwesomeIcon icon="arrow-right" />
         </button>
-      </div>
-    </div>
+      </form>
+    </section>
   )
 }
-
-export default Auth

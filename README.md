@@ -26,6 +26,15 @@ Showcase, share, preview, and download files inside *your* OneDrive with onedriv
 
 🚀 Quick start: [Getting started](https://ovi.swo.moe/docs/getting-started).
 
+> **Before you deploy this fork:** it registers its own Microsoft Entra app rather than reusing the
+> historical shared one. Set `NEXT_PUBLIC_MS_CLIENT_ID`, `NEXT_PUBLIC_MS_REDIRECT_URI`,
+> `NEXT_PUBLIC_USER_PRINCIPLE_NAME`, `MS_CLIENT_SECRET` (server-only — never `NEXT_PUBLIC_*`) and
+> `REDIS_URL`, then finish the in-app authorisation wizard at
+> `/onedrive-vercel-index-oauth/step-1`. The client secret is read exclusively on the server and is no
+> longer shipped to the browser; the old `obfuscatedClientSecret` in `config/api.config.js` is gone.
+> See [docs/backend-compatibility.md](docs/backend-compatibility.md) for what changed against Microsoft
+> Graph and why.
+
 ## Discussion
 
 Please go to our [discussion forum](https://github.com/spencerwooo/onedrive-vercel-index/discussions) for general questions and FAQs, **issues are for bug reports and bug reports only.** Feature requests may or may not be ignored, as [I (@spencerwooo)](https://spencerwoo.com) am the only one maintaining the project, so **I only prioritise features that I use.**
@@ -126,6 +135,9 @@ Documentation is hosted at [ovi.swo.moe](https://ovi.swo.moe/).
 - [I deployed this before, how can I upgrade to the latest version?](https://ovi.swo.moe/docs/migration/updating-to-latest-version)
 - [I was here before 2022, how can I migrate to the new version?](https://ovi.swo.moe/docs/migration/if-you-deployed-before-2022)
 - [I got a problem during deployment ...](https://ovi.swo.moe/docs/faqs/error-on-deployment)
+- In-repo notes for this fork:
+  - [docs/backend-compatibility.md](docs/backend-compatibility.md) — Graph v1.0 / OAuth behaviour, what changed from the upstream baseline, and how each claim is checked offline.
+  - [docs/verification.md](docs/verification.md) — the exact commands that were run (build, lint, typecheck, six test suites), what passed, and which items still need a real tenant, a real Redis, or a real browser.
 - I didn't find a solution / My problem is unique? [Find help in discussion forum](https://github.com/spencerwooo/onedrive-vercel-index/discussions).
 
 ## Server-*less* (free)?

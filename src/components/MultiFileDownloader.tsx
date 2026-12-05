@@ -1,6 +1,8 @@
 import { NextRouter } from 'next/router'
 import toast from 'react-hot-toast'
 import JSZip from 'jszip'
+import styles from './FileBrowser.module.css'
+import { getItemPath } from './fileBrowserLinks'
 import { useTranslation } from 'next-i18next'
 
 import { fetcher } from '../utils/fetchWithSWR'
@@ -16,20 +18,17 @@ export function DownloadingToast({ router, progress }: { router: NextRouter; pro
   const { t } = useTranslation()
 
   return (
-    <div className="flex items-center space-x-2">
-      <div className="w-56">
+    <div className={styles.progressToast}>
+      <div className="min-w-0 flex-1">
         <span>{progress ? t('Downloading {{progress}}%', { progress }) : t('Downloading selected files...')}</span>
 
-        <div className="relative mt-2">
-          <div className="flex h-1 overflow-hidden rounded bg-gray-100">
-            <div style={{ width: `${progress}%` }} className="bg-gray-500 text-white transition-all duration-100"></div>
-          </div>
-        </div>
+        <progress
+          aria-label={t('Downloading selected files...')}
+          max={100}
+          value={progress ? Number(progress) : undefined}
+        />
       </div>
-      <button
-        className="rounded bg-red-500 p-2 text-white hover:bg-red-400 focus:outline-none focus:ring focus:ring-red-300"
-        onClick={() => router.reload()}
-      >
+      <button className={styles.button} onClick={() => router.reload()}>
         {t('Cancel')}
       </button>
     </div>
@@ -230,7 +229,7 @@ export async function* traverseFolder(path: string): AsyncGenerator<TraverseItem
     delete pool[i]
 
     const items = data.folder.value.map((c: any) => {
-      const p = `${path === '/' ? '' : path}/${encodeURIComponent(c.name)}`
+      const p = getItemPath(path, c.name)
       return { path: p, meta: c, isFolder: Boolean(c.folder) }
     }) as TraverseItem[]
 

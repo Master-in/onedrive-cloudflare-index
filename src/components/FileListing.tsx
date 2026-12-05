@@ -1,9 +1,11 @@
-import type { OdFileObject, OdFolderChildren, OdFolderObject } from '../types'
+import type { OdFileObject, OdFolderObject } from '../types'
 import { ParsedUrlQuery } from 'querystring'
-import { FC, MouseEventHandler, SetStateAction, useEffect, useRef, useState } from 'react'
+import { FC, useEffect, useState } from 'react'
 import { FontAwesomeIcon } from '@fortawesome/react-fontawesome'
 import toast, { Toaster } from 'react-hot-toast'
-import emojiRegex from 'emoji-regex'
+import styles from './FileBrowser.module.css'
+import type { FolderLayoutProps } from './FolderBrowser'
+import { getItemPath, getRawLink } from './fileBrowserLinks'
 
 import dynamic from 'next/dynamic'
 import { useRouter } from 'next/router'
@@ -12,7 +14,7 @@ import { useTranslation } from 'next-i18next'
 import useLocalStorage from '../utils/useLocalStorage'
 import { getPreviewType, preview } from '../utils/getPreviewType'
 import { useProtectedSWRInfinite } from '../utils/fetchWithSWR'
-import { getExtension, getRawExtension, getFileIcon } from '../utils/getFileIcon'
+import { getExtension } from '../utils/getFileIcon'
 import { getStoredToken } from '../utils/protectedRouteHandler'
 import {
   DownloadingToast,
@@ -30,7 +32,6 @@ import MarkdownPreview from './previews/MarkdownPreview'
 import CodePreview from './previews/CodePreview'
 import OfficePreview from './previews/OfficePreview'
 import AudioPreview from './previews/AudioPreview'
-import VideoPreview from './previews/VideoPreview'
 import PDFPreview from './previews/PDFPreview'
 import URLPreview from './previews/URLPreview'
 import ImagePreview from './previews/ImagePreview'
@@ -42,6 +43,12 @@ import FolderGridLayout from './FolderGridLayout'
 
 // Disabling SSR for some previews
 const EPUBPreview = dynamic(() => import('./previews/EPUBPreview'), {
+  ssr: false,
+})
+
+// plyr and mpegts.js touch document/window at module scope, so the video player must never
+// be part of the server render graph
+const VideoPreview = dynamic(() => import('./previews/VideoPreview'), {
   ssr: false,
 })
 
@@ -61,94 +68,8 @@ const queryToPath = (query?: ParsedUrlQuery) => {
   return '/'
 }
 
-// Render the icon of a folder child (may be a file or a folder), use emoji if the name of the child contains emoji
-const renderEmoji = (name: string) => {
-  const emoji = emojiRegex().exec(name)
-  return { render: emoji && !emoji.index, emoji }
-}
-const formatChildName = (name: string) => {
-  const { render, emoji } = renderEmoji(name)
-  return render ? name.replace(emoji ? emoji[0] : '', '').trim() : name
-}
-export const ChildName: FC<{ name: string; folder?: boolean }> = ({ name, folder }) => {
-  const original = formatChildName(name)
-  const extension = folder ? '' : getRawExtension(original)
-  const prename = folder ? original : original.substring(0, original.length - extension.length)
-  return (
-    <span className="truncate before:float-right before:content-[attr(data-tail)]" data-tail={extension}>
-      {prename}
-    </span>
-  )
-}
-export const ChildIcon: FC<{ child: OdFolderChildren }> = ({ child }) => {
-  const { render, emoji } = renderEmoji(child.name)
-  return render ? (
-    <span>{emoji ? emoji[0] : '📁'}</span>
-  ) : (
-    <FontAwesomeIcon icon={child.file ? getFileIcon(child.name, { video: Boolean(child.video) }) : ['far', 'folder']} />
-  )
-}
-
-export const Checkbox: FC<{
-  checked: 0 | 1 | 2
-  onChange: () => void
-  title: string
-  indeterminate?: boolean
-}> = ({ checked, onChange, title, indeterminate }) => {
-  const ref = useRef<HTMLInputElement>(null)
-
-  useEffect(() => {
-    if (ref.current) {
-      ref.current.checked = Boolean(checked)
-      if (indeterminate) {
-        ref.current.indeterminate = checked == 1
-      }
-    }
-  }, [ref, checked, indeterminate])
-
-  const handleClick: MouseEventHandler = e => {
-    if (ref.current) {
-      if (e.target === ref.current) {
-        e.stopPropagation()
-      } else {
-        ref.current.click()
-      }
-    }
-  }
-
-  return (
-    <span
-      title={title}
-      className="inline-flex cursor-pointer items-center rounded p-1.5 hover:bg-gray-300 dark:hover:bg-gray-600"
-      onClick={handleClick}
-    >
-      <input
-        className="form-check-input cursor-pointer"
-        type="checkbox"
-        value={checked ? '1' : ''}
-        ref={ref}
-        aria-label={title}
-        onChange={onChange}
-      />
-    </span>
-  )
-}
-
-export const Downloading: FC<{ title: string; style: string }> = ({ title, style }) => {
-  return (
-    <span title={title} className={`${style} rounded`} role="status">
-      <LoadingIcon
-        // Use fontawesome far theme via class `svg-inline--fa` to get style `vertical-align` only
-        // for consistent icon alignment, as class `align-*` cannot satisfy it
-        className="svg-inline--fa inline-block h-4 w-4 animate-spin"
-      />
-    </span>
-  )
-}
-
 const FileListing: FC<{ query?: ParsedUrlQuery }> = ({ query }) => {
   const [selected, setSelected] = useState<{ [key: string]: boolean }>({})
-  const [totalSelected, setTotalSelected] = useState<0 | 1 | 2>(0)
   const [totalGenerating, setTotalGenerating] = useState<boolean>(false)
   const [folderGenerating, setFolderGenerating] = useState<{
     [key: string]: boolean
@@ -156,7 +77,7 @@ const FileListing: FC<{ query?: ParsedUrlQuery }> = ({ query }) => {
 
   const router = useRouter()
   const hashedToken = getStoredToken(router.asPath)
-  const [layout, _] = useLocalStorage('preferredLayout', layouts[0])
+  const [layout] = useLocalStorage('preferredLayout', layouts[0])
 
   const { t } = useTranslation()
 
@@ -164,10 +85,13 @@ const FileListing: FC<{ query?: ParsedUrlQuery }> = ({ query }) => {
 
   const { data, error, size, setSize } = useProtectedSWRInfinite(path)
 
+  useEffect(() => {
+    if (error?.status === 403) void router.push('/onedrive-vercel-index-oauth/step-1')
+  }, [error, router])
+
   if (error) {
     // If error includes 403 which means the user has not completed initial setup, redirect to OAuth page
     if (error.status === 403) {
-      router.push('/onedrive-vercel-index-oauth/step-1')
       return <div />
     }
 
@@ -193,55 +117,28 @@ const FileListing: FC<{ query?: ParsedUrlQuery }> = ({ query }) => {
   const isReachingEnd = isEmpty || (data && typeof data[data.length - 1]?.next === 'undefined')
   const onlyOnePage = data && typeof data[0].next === 'undefined'
 
-  if ('folder' in responses[0]) {
+  if (responses[0]?.folder) {
     // Expand list of API returns into flattened file data
     const folderChildren = [].concat(...responses.map(r => r.folder.value)) as OdFolderObject['value']
 
     // Find README.md file to render
     const readmeFile = folderChildren.find(c => c.name.toLowerCase() === 'readme.md')
 
-    // Filtered file list helper
-    const getFiles = () => folderChildren.filter(c => !c.folder && c.name !== '.password')
-
-    // File selection
-    const genTotalSelected = (selected: { [key: string]: boolean }) => {
-      const selectInfo = getFiles().map(c => Boolean(selected[c.id]))
-      const [hasT, hasF] = [selectInfo.some(i => i), selectInfo.some(i => !i)]
-      return hasT && hasF ? 1 : !hasF ? 2 : 0
-    }
-
-    const toggleItemSelected = (id: string) => {
-      let val: SetStateAction<{ [key: string]: boolean }>
-      if (selected[id]) {
-        val = { ...selected }
-        delete val[id]
-      } else {
-        val = { ...selected, [id]: true }
-      }
-      setSelected(val)
-      setTotalSelected(genTotalSelected(val))
-    }
-
-    const toggleTotalSelected = () => {
-      if (genTotalSelected(selected) == 2) {
-        setSelected({})
-        setTotalSelected(0)
-      } else {
-        setSelected(Object.fromEntries(getFiles().map(c => [c.id, true])))
-        setTotalSelected(2)
-      }
-    }
+    const selectable = folderChildren.filter(c => !c.folder && c.name !== '.password')
+    const chosen = selectable.filter(c => selected[c.id])
+    const totalSelected = !chosen.length ? 0 : chosen.length === selectable.length ? 2 : 1
+    const toggleItemSelected = (id: string) => setSelected(current => ({ ...current, [id]: !current[id] }))
+    const toggleTotalSelected = () =>
+      setSelected(totalSelected === 2 ? {} : Object.fromEntries(selectable.map(c => [c.id, true])))
 
     // Selected file download
     const handleSelectedDownload = () => {
       const folderName = path.substring(path.lastIndexOf('/') + 1)
       const folder = folderName ? decodeURIComponent(folderName) : undefined
-      const files = getFiles()
-        .filter(c => selected[c.id])
-        .map(c => ({
-          name: c.name,
-          url: `/api/raw/?path=${path}/${encodeURIComponent(c.name)}${hashedToken ? `&odpt=${hashedToken}` : ''}`,
-        }))
+      const files = chosen.map(c => ({
+        name: c.name,
+        url: getRawLink(getItemPath(path, c.name), hashedToken),
+      }))
 
       if (files.length == 1) {
         const el = document.createElement('a')
@@ -270,13 +167,7 @@ const FileListing: FC<{ query?: ParsedUrlQuery }> = ({ query }) => {
 
     // Get selected file permalink
     const handleSelectedPermalink = (baseUrl: string) => {
-      return getFiles()
-        .filter(c => selected[c.id])
-        .map(
-          c =>
-            `${baseUrl}/api/raw/?path=${path}/${encodeURIComponent(c.name)}${hashedToken ? `&odpt=${hashedToken}` : ''}`
-        )
-        .join('\n')
+      return chosen.map(c => getRawLink(getItemPath(path, c.name), hashedToken, baseUrl)).join('\n')
     }
 
     // Folder recursive download
@@ -296,14 +187,14 @@ const FileListing: FC<{ query?: ParsedUrlQuery }> = ({ query }) => {
           const hashedTokenForPath = getStoredToken(p)
           yield {
             name: c?.name,
-            url: `/api/raw/?path=${p}${hashedTokenForPath ? `&odpt=${hashedTokenForPath}` : ''}`,
+            url: getRawLink(p, hashedTokenForPath),
             path: p,
             isFolder,
           }
         }
       })()
 
-      setFolderGenerating({ ...folderGenerating, [id]: true })
+      setFolderGenerating(current => ({ ...current, [id]: true }))
       const toastId = toast.loading(<DownloadingToast router={router} />)
 
       downloadTreelikeMultipleFiles({
@@ -314,18 +205,18 @@ const FileListing: FC<{ query?: ParsedUrlQuery }> = ({ query }) => {
         folder: name,
       })
         .then(() => {
-          setFolderGenerating({ ...folderGenerating, [id]: false })
+          setFolderGenerating(current => ({ ...current, [id]: false }))
           toast.success(t('Finished downloading folder.'), { id: toastId })
         })
         .catch(() => {
-          setFolderGenerating({ ...folderGenerating, [id]: false })
+          setFolderGenerating(current => ({ ...current, [id]: false }))
           toast.error(t('Failed to download folder.'), { id: toastId })
         })
     }
 
     // Folder layout component props
-    const folderProps = {
-      toast,
+    const folderProps: FolderLayoutProps = {
+      token: hashedToken,
       path,
       folderChildren,
       selected,
@@ -346,8 +237,8 @@ const FileListing: FC<{ query?: ParsedUrlQuery }> = ({ query }) => {
         {layout.name === 'Grid' ? <FolderGridLayout {...folderProps} /> : <FolderListLayout {...folderProps} />}
 
         {!onlyOnePage && (
-          <div className="rounded-b bg-white dark:bg-gray-900 dark:text-gray-100">
-            <div className="border-b border-gray-200 p-3 text-center font-mono text-sm text-gray-400 dark:border-gray-700">
+          <div className={styles.pagination}>
+            <div className={styles.meta} role="status">
               {t('- showing {{count}} page(s) ', {
                 count: size,
                 totalFileNum: isLoadingMore ? '...' : folderChildren.length,
@@ -357,9 +248,7 @@ const FileListing: FC<{ query?: ParsedUrlQuery }> = ({ query }) => {
                   : t('of {{count}} file(s) -', { count: folderChildren.length, context: 'loaded' }))}
             </div>
             <button
-              className={`flex w-full items-center justify-center space-x-2 p-3 disabled:cursor-not-allowed ${
-                isLoadingMore || isReachingEnd ? 'opacity-60' : 'hover:bg-gray-100 dark:hover:bg-gray-850'
-              }`}
+              className={styles.button}
               onClick={() => setSize(size + 1)}
               disabled={isLoadingMore || isReachingEnd}
             >
@@ -389,7 +278,7 @@ const FileListing: FC<{ query?: ParsedUrlQuery }> = ({ query }) => {
     )
   }
 
-  if ('file' in responses[0] && responses.length === 1) {
+  if (responses[0]?.file && responses.length === 1) {
     const file = responses[0].file as OdFileObject
     const previewType = getPreviewType(getExtension(file.name), { video: Boolean(file.video) })
 

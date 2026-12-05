@@ -1,7 +1,7 @@
 import { posix as pathPosix } from 'path'
 
 import type { NextApiRequest, NextApiResponse } from 'next'
-import axios, { AxiosResponseHeaders } from 'axios'
+import axios from 'axios'
 import Cors from 'cors'
 
 import { driveApi, cacheControlHeader } from '../../../config/api.config'
@@ -22,6 +22,7 @@ export function runCorsMiddleware(req: NextApiRequest, res: NextApiResponse) {
 }
 
 export default async function handler(req: NextApiRequest, res: NextApiResponse) {
+  res.setHeader('Cache-Control', 'private, no-store')
   const accessToken = await getAccessToken()
   if (!accessToken) {
     res.status(403).json({ error: 'No access token.' })
@@ -51,11 +52,6 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
     res.status(code).json({ error: message })
     return
   }
-  // If message is empty, then the path is not protected.
-  // Conversely, protected routes are not allowed to serve from cache.
-  if (message !== '') {
-    res.setHeader('Cache-Control', 'no-cache')
-  }
 
   await runCorsMiddleware(req, res)
   try {
@@ -65,7 +61,7 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
       headers: { Authorization: `Bearer ${accessToken}` },
       params: {
         // OneDrive international version fails when only selecting the downloadUrl (what a stupid bug)
-        select: 'id,size,@microsoft.graph.downloadUrl',
+        $select: 'id,size,@microsoft.graph.downloadUrl',
       },
     })
 
@@ -75,9 +71,11 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
         const { headers, data: stream } = await axios.get(data['@microsoft.graph.downloadUrl'] as string, {
           responseType: 'stream',
         })
-        headers['Cache-Control'] = cacheControlHeader
-        // Send data stream as response
-        res.writeHead(200, headers as AxiosResponseHeaders)
+        // Only forward representation headers. Upstream/CDN cache directives must not override our policy.
+        for (const name of ['content-type', 'content-length', 'content-disposition']) {
+          if (headers[name] != null) res.setHeader(name, headers[name])
+        }
+        res.setHeader('Cache-Control', message === '' ? cacheControlHeader : 'private, no-store')
         stream.pipe(res)
       } else {
         res.redirect(data['@microsoft.graph.downloadUrl'])

@@ -1,0 +1,417 @@
+/* Group related rows on a single surface; reserve primary emphasis for the next action. */
+.browser {
+  display: grid;
+  gap: 1rem;
+  min-width: 0;
+  color: var(--mi-text);
+}
+.group,
+.preview,
+.empty,
+.dock,
+.dialog {
+  background: var(--mi-surface);
+  color: var(--mi-text);
+  border: 1px solid var(--mi-border);
+  border-radius: 1.25rem;
+}
+.group {
+  min-width: 0;
+  padding: 0.4rem clamp(0.65rem, 2vw, 1.25rem) 0.55rem;
+}
+.toolbar,
+.heading,
+.actions,
+.row,
+.rowLink,
+.button,
+.iconButton,
+.authForm,
+.pagination,
+.progressToast {
+  display: flex;
+  align-items: center;
+}
+.toolbar {
+  justify-content: space-between;
+  gap: 0.5rem;
+  min-height: 2.75rem;
+  padding-inline: 0.5rem;
+  color: var(--mi-muted);
+  font-size: 0.88rem;
+  font-weight: 600;
+}
+.heading {
+  gap: 0.6rem;
+  padding: 0.75rem 0.35rem;
+  font-size: 1rem;
+  font-weight: 700;
+}
+.heading span {
+  padding: 0.1rem 0.5rem;
+  border-radius: 2rem;
+  color: var(--mi-muted);
+  background: var(--mi-surface-variant);
+  font-size: 0.75rem;
+  font-variant-numeric: tabular-nums;
+}
+.list,
+.grid {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.row {
+  min-width: 0;
+  gap: 0.3rem;
+  border-top: 1px solid var(--mi-border);
+}
+.rowLink,
+.tileLink {
+  min-width: 0;
+  border-radius: 0.9rem;
+  color: inherit;
+  text-decoration: none;
+}
+.rowLink {
+  flex: 1;
+  gap: 0.85rem;
+  align-self: stretch;
+  padding: 0.7rem 0.35rem;
+}
+.itemDetails {
+  display: grid;
+  min-width: 0;
+  gap: 0.15rem;
+}
+.name {
+  display: -webkit-box;
+  overflow: hidden;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  overflow-wrap: anywhere;
+  font-weight: 600;
+  line-height: 1.35;
+}
+.fileName {
+  display: flex;
+  min-width: 0;
+  align-items: baseline;
+  font-weight: 600;
+}
+.stem,
+.extension {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.extension {
+  flex-shrink: 0;
+  max-width: 45%;
+}
+.meta {
+  color: var(--mi-muted);
+  font-size: 0.8rem;
+  line-height: 1.4;
+  font-variant-numeric: tabular-nums;
+}
+.itemIcon,
+.stateIcon,
+.thumbnail {
+  display: grid;
+  place-items: center;
+  color: var(--mi-primary);
+  background: var(--mi-surface-variant);
+}
+.itemIcon {
+  width: 2.65rem;
+  height: 2.65rem;
+  flex-shrink: 0;
+  border-radius: 0.95rem;
+  font-size: 1.2rem;
+}
+.actions {
+  flex-shrink: 0;
+  gap: 0.125rem;
+}
+.iconButton,
+.button {
+  justify-content: center;
+  gap: 0.5rem;
+  border: 0;
+  cursor: pointer;
+  font-weight: 600;
+  text-decoration: none;
+}
+.iconButton {
+  min-width: 2.75rem;
+  min-height: 2.75rem;
+  border-radius: 0.85rem;
+  color: var(--mi-muted);
+}
+.iconButton input {
+  width: 1.05rem;
+  height: 1.05rem;
+  accent-color: var(--mi-primary);
+  cursor: pointer;
+}
+.button {
+  min-height: 2.75rem;
+  padding: 0.6rem 1rem;
+  border-radius: 1rem;
+  background: var(--mi-surface-variant);
+  color: var(--mi-text);
+  text-align: center;
+  font-size: 0.9rem;
+}
+.primary {
+  color: var(--mi-on-primary);
+  background: var(--mi-primary);
+}
+.iconButton:disabled,
+.button:disabled {
+  cursor: not-allowed;
+  opacity: 0.45;
+}
+.row[data-selected='true'],
+.tile[data-selected='true'] {
+  background: var(--mi-surface-variant);
+}
+@media (hover: hover) {
+  .iconButton:not(:disabled):hover,
+  .rowLink:hover,
+  .tileLink:hover {
+    background: var(--mi-bg);
+    color: var(--mi-primary);
+  }
+  .button:not(:disabled):hover {
+    filter: brightness(0.94);
+  }
+}
+.iconButton:focus-visible,
+.button:focus-visible,
+.rowLink:focus-visible,
+.tileLink:focus-visible,
+.input:focus-visible,
+.iconButton:focus-within {
+  outline: 2px solid var(--mi-primary);
+  outline-offset: 1px;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .button,
+  .iconButton,
+  .rowLink,
+  .tileLink {
+    transition: background-color 0.14s ease, transform 0.14s ease;
+  }
+  .button:not(:disabled):active,
+  .iconButton:not(:disabled):active,
+  .tileLink:active {
+    transform: scale(0.97);
+  }
+  .spinner {
+    animation: rotate 0.85s linear infinite;
+  }
+}
+@keyframes rotate {
+  to {
+    transform: rotate(360deg);
+  }
+}
+.spinner {
+  height: 1.25rem;
+  width: 1.25rem;
+  color: var(--mi-primary);
+}
+.grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 11rem), 1fr));
+  gap: 0.75rem;
+  padding-block: 0.2rem 0.5rem;
+}
+.tile {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  border: 1px solid var(--mi-border);
+  border-radius: 1rem;
+}
+.tileLink {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: 0.65rem;
+  padding: 0.45rem;
+}
+.tileLink .itemDetails {
+  padding: 0 0.3rem;
+}
+.tile .actions {
+  justify-content: flex-end;
+  border-top: 1px solid var(--mi-border);
+  padding: 0.15rem;
+}
+.thumbnail {
+  position: relative;
+  width: 100%;
+  height: 7.5rem;
+  overflow: hidden;
+  border-radius: 0.7rem;
+  font-size: 2rem;
+}
+.thumbnail img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: top;
+}
+.thumbnail small {
+  position: absolute;
+  inset-block-end: 0.45rem;
+  inset-inline-end: 0.65rem;
+  font-size: 0.8rem;
+  color: var(--mi-muted);
+}
+.preview {
+  padding: clamp(0.85rem, 2vw, 1.5rem);
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.dock {
+  position: sticky;
+  z-index: 5;
+  bottom: 0.4rem;
+  margin-top: 0.7rem;
+  padding: 0.55rem;
+}
+.pagination {
+  justify-content: center;
+  flex-wrap: wrap;
+  gap: 0.75rem;
+  padding: 0.9rem;
+}
+.empty,
+.state {
+  display: grid;
+  place-items: center;
+  text-align: center;
+  align-content: center;
+  gap: 1rem;
+  min-height: 12rem;
+  padding: 1.5rem 0.5rem;
+}
+.state {
+  max-width: 34rem;
+  margin-inline: auto;
+}
+.stateIcon {
+  height: 3.5rem;
+  width: 3.5rem;
+  border-radius: 1.25rem;
+  font-size: 1.55rem;
+}
+.state h2 {
+  font-weight: 700;
+  font-size: 1.35rem;
+}
+.state p,
+.dialog p {
+  color: var(--mi-muted);
+}
+.state a,
+.dialog a {
+  color: var(--mi-primary);
+  text-decoration: underline;
+}
+.state code,
+.linkBox {
+  background: var(--mi-surface-variant);
+  border-radius: 0.8rem;
+  padding: 0.6rem 0.8rem;
+  overflow-wrap: anywhere;
+  max-width: 100%;
+}
+.authForm {
+  gap: 0.5rem;
+  width: min(100%, 24rem);
+}
+.input {
+  width: 100%;
+  min-width: 0;
+  min-height: 2.75rem;
+  padding: 0.6rem 0.9rem;
+  border-radius: 0.85rem;
+  border: 1px solid var(--mi-border);
+  background: var(--mi-surface-variant);
+  color: var(--mi-text);
+}
+.dialog {
+  position: relative;
+  width: min(100%, 40rem);
+  padding: clamp(1rem, 4vw, 1.8rem);
+  text-align: start;
+}
+.overlay {
+  position: fixed;
+  inset: 0;
+  background: rgb(0 0 0 / 48%);
+}
+.dialogBody {
+  min-height: 100vh;
+  display: grid;
+  place-items: center;
+  padding: 1rem;
+}
+.dialogTitle {
+  font-weight: 700;
+  font-size: 1.35rem;
+}
+.linkBox {
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+  justify-content: space-between;
+}
+.linkBox code {
+  max-height: 5rem;
+  overflow: auto;
+  font-size: 0.8rem;
+}
+.progressToast {
+  gap: 0.6rem;
+  color: var(--mi-text);
+}
+.progressToast progress {
+  width: 100%;
+  height: 0.35rem;
+  accent-color: var(--mi-primary);
+}
+@media (max-width: 32rem) {
+  .grid {
+    grid-template-columns: repeat(auto-fill, minmax(min(100%, 8.75rem), 1fr));
+    gap: 0.5rem;
+  }
+  .rowLink {
+    gap: 0.4rem;
+  }
+  .row .itemIcon {
+    width: 2rem;
+    height: 2rem;
+    border-radius: 0.65rem;
+  }
+  .dock {
+    position: static;
+  }
+}
+@media (max-width: 23rem) {
+  .row {
+    flex-wrap: wrap;
+  }
+  .rowLink {
+    flex-basis: 100%;
+    padding-bottom: 0.25rem;
+  }
+  .row .actions {
+    margin-inline-start: auto;
+  }
+}

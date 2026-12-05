@@ -5,13 +5,12 @@ import axios from 'axios'
 
 import apiConfig from '../../../config/api.config'
 import siteConfig from '../../../config/site.config'
-import { revealObfuscatedToken } from '../../utils/oAuthHandler'
+import { requestTokens } from '../../utils/graphOAuth'
 import { compareHashedToken } from '../../utils/protectedRouteHandler'
 import { getOdAuthTokens, storeOdAuthTokens } from '../../utils/odAuthTokenStore'
 import { runCorsMiddleware } from './raw'
 
 const basePath = pathPosix.resolve('/', siteConfig.baseDirectory)
-const clientSecret = revealObfuscatedToken(apiConfig.obfuscatedClientSecret)
 
 /**
  * Encode the path of the file relative to the base directory
@@ -25,7 +24,7 @@ export function encodePath(path: string): string {
     return ''
   }
   encodedPath = encodedPath.replace(/\/$/, '')
-  return `:${encodeURIComponent(encodedPath)}`
+  return `:${encodedPath.split('/').map(encodeURIComponent).join('/')}`
 }
 
 /**
@@ -36,44 +35,12 @@ export function encodePath(path: string): string {
 export async function getAccessToken(): Promise<string> {
   const { accessToken, refreshToken } = await getOdAuthTokens()
 
-  // Return in storage access token if it is still valid
-  if (typeof accessToken === 'string') {
-    console.log('Fetch access token from storage.')
-    return accessToken
-  }
-
-  // Return empty string if no refresh token is stored, which requires the application to be re-authenticated
-  if (typeof refreshToken !== 'string') {
-    console.log('No refresh token, return empty access token.')
-    return ''
-  }
-
-  // Fetch new access token with in storage refresh token
-  const body = new URLSearchParams()
-  body.append('client_id', apiConfig.clientId)
-  body.append('redirect_uri', apiConfig.redirectUri)
-  body.append('client_secret', clientSecret)
-  body.append('refresh_token', refreshToken)
-  body.append('grant_type', 'refresh_token')
-
-  const resp = await axios.post(apiConfig.authApi, body, {
-    headers: {
-      'Content-Type': 'application/x-www-form-urlencoded',
-    },
-  })
-
-  if ('access_token' in resp.data && 'refresh_token' in resp.data) {
-    const { expires_in, access_token, refresh_token } = resp.data
-    await storeOdAuthTokens({
-      accessToken: access_token,
-      accessTokenExpiry: parseInt(expires_in),
-      refreshToken: refresh_token,
-    })
-    console.log('Fetch new access token with stored refresh token.')
-    return access_token
-  }
-
-  return ''
+  if (typeof accessToken === 'string' && accessToken) return accessToken
+  if (typeof refreshToken !== 'string' || !refreshToken) return ''
+  const tokens = await requestTokens({ grant_type: 'refresh_token', refresh_token: refreshToken })
+  if (!tokens) return ''
+  await storeOdAuthTokens(tokens)
+  return tokens.accessToken
 }
 
 /**
@@ -124,17 +91,20 @@ export async function checkAuthRoute(
     return { code: 200, message: '' }
   }
 
+  if (!odTokenHeader || typeof odTokenHeader !== 'string') {
+    return { code: 401, message: 'Password required.' }
+  }
+
   try {
     const token = await axios.get(`${apiConfig.driveApi}/root${encodePath(authTokenPath)}`, {
       headers: { Authorization: `Bearer ${accessToken}` },
       params: {
-        select: '@microsoft.graph.downloadUrl,file',
+        $select: '@microsoft.graph.downloadUrl,file',
       },
     })
 
     // Handle request and check for header 'od-protected-token'
     const odProtectedToken = await axios.get(token.data['@microsoft.graph.downloadUrl'])
-    // console.log(odTokenHeader, odProtectedToken.data.trim())
 
     if (
       !compareHashedToken({
@@ -157,28 +127,12 @@ export async function checkAuthRoute(
 }
 
 export default async function handler(req: NextApiRequest, res: NextApiResponse) {
-  // If method is POST, then the API is called by the client to store acquired tokens
-  if (req.method === 'POST') {
-    const { obfuscatedAccessToken, accessTokenExpiry, obfuscatedRefreshToken } = req.body
-    const accessToken = revealObfuscatedToken(obfuscatedAccessToken)
-    const refreshToken = revealObfuscatedToken(obfuscatedRefreshToken)
-
-    if (typeof accessToken !== 'string' || typeof refreshToken !== 'string') {
-      res.status(400).send('Invalid request body')
-      return
-    }
-
-    await storeOdAuthTokens({ accessToken, accessTokenExpiry, refreshToken })
-    res.status(200).send('OK')
-    return
+  res.setHeader('Cache-Control', 'private, no-store')
+  if (req.method !== 'GET' && req.method !== 'HEAD') {
+    res.setHeader('Allow', 'GET, HEAD')
+    return res.status(405).json({ error: 'Method not allowed.' })
   }
-
-  // If method is GET, then the API is a normal request to the OneDrive API for files or folders
   const { path = '/', raw = false, next = '', sort = '' } = req.query
-
-  // Set edge function caching for faster load times, check docs:
-  // https://vercel.com/docs/concepts/functions/edge-caching
-  res.setHeader('Cache-Control', apiConfig.cacheControlHeader)
 
   // Sometimes the path parameter is defaulted to '[...path]' which we need to handle
   if (path === '[...path]') {
@@ -194,7 +148,7 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
   const cleanPath = pathPosix.resolve('/', pathPosix.normalize(path)).replace(/\/$/, '')
 
   // Validate sort param
-  if (typeof sort !== 'string') {
+  if (typeof sort !== 'string' || typeof next !== 'string') {
     res.status(400).json({ error: 'Sort query invalid.' })
     return
   }
@@ -214,11 +168,7 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
     res.status(code).json({ error: message })
     return
   }
-  // If message is empty, then the path is not protected.
-  // Conversely, protected routes are not allowed to serve from cache.
-  if (message !== '') {
-    res.setHeader('Cache-Control', 'no-cache')
-  }
+  const cachePolicy = message === '' ? apiConfig.cacheControlHeader : 'private, no-store'
 
   const requestPath = encodePath(cleanPath)
   // Handle response from OneDrive API
@@ -230,13 +180,12 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
   // (kept here for backwards compatibility, and cache headers will be reverted to no-cache)
   if (raw) {
     await runCorsMiddleware(req, res)
-    res.setHeader('Cache-Control', 'no-cache')
 
     const { data } = await axios.get(requestUrl, {
       headers: { Authorization: `Bearer ${accessToken}` },
       params: {
         // OneDrive international version fails when only selecting the downloadUrl (what a stupid bug)
-        select: 'id,@microsoft.graph.downloadUrl',
+        $select: 'id,@microsoft.graph.downloadUrl',
       },
     })
 
@@ -248,45 +197,39 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
     return
   }
 
-  // Querying current path identity (file or folder) and follow up query childrens in folder
+  const fields = 'name,size,id,lastModifiedDateTime,folder,file,video,image'
+  const headers = { Authorization: `Bearer ${accessToken}` }
   try {
-    const { data: identityData } = await axios.get(requestUrl, {
-      headers: { Authorization: `Bearer ${accessToken}` },
+    // A continuation already identifies a children collection. Always authorize the path above first.
+    if (!next && cleanPath !== '') {
+      const { data } = await axios.get(requestUrl, { headers, params: { $select: fields } })
+      if (!('folder' in data)) {
+        res.setHeader('Cache-Control', cachePolicy)
+        return res.status(200).json({ file: data })
+      }
+    }
+    const { data: folder } = await axios.get(`${requestUrl}${isRoot ? '' : ':'}/children`, {
+      headers,
       params: {
-        select: 'name,size,id,lastModifiedDateTime,folder,file,video,image',
+        $select: fields,
+        $top: siteConfig.maxItems,
+        ...(next ? { $skipToken: next } : {}),
+        ...(sort ? { $orderby: sort } : {}),
       },
     })
-
-    if ('folder' in identityData) {
-      const { data: folderData } = await axios.get(`${requestUrl}${isRoot ? '' : ':'}/children`, {
-        headers: { Authorization: `Bearer ${accessToken}` },
-        params: {
-          ...{
-            select: 'name,size,id,lastModifiedDateTime,folder,file,video,image',
-            $top: siteConfig.maxItems,
-          },
-          ...(next ? { $skipToken: next } : {}),
-          ...(sort ? { $orderby: sort } : {}),
-        },
+    const link = folder['@odata.nextLink']
+    let nextPage: string | undefined
+    if (link) {
+      // Keep the client contract (a query-safe token), never forward a client-supplied URL with a bearer token.
+      const params = new URL(link).searchParams
+      params.forEach((value, key) => {
+        if (key.toLowerCase() === '$skiptoken') nextPage = encodeURIComponent(value)
       })
-
-      // Extract next page token from full @odata.nextLink
-      const nextPage = folderData['@odata.nextLink']
-        ? folderData['@odata.nextLink'].match(/&\$skiptoken=(.+)/i)[1]
-        : null
-
-      // Return paging token if specified
-      if (nextPage) {
-        res.status(200).json({ folder: folderData, next: nextPage })
-      } else {
-        res.status(200).json({ folder: folderData })
-      }
-      return
+      if (!nextPage) return res.status(502).json({ error: 'Unsupported Graph continuation.' })
     }
-    res.status(200).json({ file: identityData })
-    return
+    res.setHeader('Cache-Control', cachePolicy)
+    return res.status(200).json(nextPage ? { folder, next: nextPage } : { folder })
   } catch (error: any) {
-    res.status(error?.response?.code ?? 500).json({ error: error?.response?.data ?? 'Internal server error.' })
-    return
+    return res.status(error?.response?.status ?? 500).json({ error: error?.response?.data ?? 'Internal server error.' })
   }
 }

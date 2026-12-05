@@ -10,6 +10,7 @@ import { tomorrowNight } from 'react-syntax-highlighter/dist/cjs/styles/hljs'
 
 import 'katex/dist/katex.min.css'
 
+import { getItemPath, getRawLink } from '../fileBrowserLinks'
 import useFileContent from '../../utils/fetchOnMount'
 import FourOhFour from '../FourOhFour'
 import Loading from '../Loading'
@@ -24,7 +25,11 @@ const MarkdownPreview: FC<{
   // The parent folder of the markdown file, which is also the relative image folder
   const parentPath = standalone ? path.substring(0, path.lastIndexOf('/')) : path
 
-  const { response: content, error, validating } = useFileContent(`/api/raw/?path=${parentPath}/${file.name}`, path)
+  const {
+    response: content,
+    error,
+    validating,
+  } = useFileContent(getRawLink(standalone ? path : getItemPath(path, file.name), null), path)
   const { t } = useTranslation()
 
   // Check if the image is relative path instead of a absolute url
