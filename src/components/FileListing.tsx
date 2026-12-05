@@ -13,6 +13,7 @@ import { useTranslation } from 'next-i18next'
 
 import useLocalStorage from '../utils/useLocalStorage'
 import { getPreviewType, preview } from '../utils/getPreviewType'
+import { classifyDirectoryError } from '../utils/requestError'
 import { useProtectedSWRInfinite } from '../utils/fetchWithSWR'
 import { getExtension } from '../utils/getFileIcon'
 import { getStoredToken } from '../utils/protectedRouteHandler'
@@ -26,6 +27,7 @@ import {
 import { layouts } from './SwitchLayout'
 import Loading, { LoadingIcon } from './Loading'
 import FourOhFour from './FourOhFour'
+import DirectoryErrorState from './DirectoryErrorState'
 import Auth from './Auth'
 import TextPreview from './previews/TextPreview'
 import MarkdownPreview from './previews/MarkdownPreview'
@@ -83,21 +85,34 @@ const FileListing: FC<{ query?: ParsedUrlQuery }> = ({ query }) => {
 
   const path = queryToPath(query)
 
-  const { data, error, size, setSize } = useProtectedSWRInfinite(path)
+  const { data, error, size, setSize, mutate } = useProtectedSWRInfinite(path)
 
   useEffect(() => {
     if (error?.status === 403) void router.push('/onedrive-vercel-index-oauth/step-1')
   }, [error, router])
 
   if (error) {
-    // If error includes 403 which means the user has not completed initial setup, redirect to OAuth page
-    if (error.status === 403) {
+    const directoryError = classifyDirectoryError(error)
+
+    // 403 means the user has not completed initial setup, redirect to OAuth page
+    if (directoryError.kind === 'forbidden') {
       return <div />
     }
 
+    // A password-protected route keeps asking for its password.
+    if (directoryError.kind === 'unauthorized') {
+      return (
+        <PreviewContainer>
+          <Auth redirect={path} />
+        </PreviewContainer>
+      )
+    }
+
+    // Described by kind only: the upstream payload is never rendered. A gateway 500
+    // arrives as an HTML page, and the old code printed it into the DOM verbatim.
     return (
       <PreviewContainer>
-        {error.status === 401 ? <Auth redirect={path} /> : <FourOhFour errorMsg={JSON.stringify(error.message)} />}
+        <DirectoryErrorState error={directoryError} onRetry={() => void mutate()} />
       </PreviewContainer>
     )
   }

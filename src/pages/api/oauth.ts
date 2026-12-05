@@ -1,6 +1,7 @@
 import { createHash, randomBytes } from 'crypto'
 import type { NextApiRequest, NextApiResponse } from 'next'
 import apiConfig from '../../../config/api.config'
+import { sendFailure } from '../../utils/apiErrors'
 import { requestTokens, storeOwnerTokens } from '../../utils/graphOAuth'
 
 const cookieName = 'od-oauth-flow'
@@ -10,7 +11,7 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
   res.setHeader('Cache-Control', 'private, no-store')
   res.setHeader('Referrer-Policy', 'no-referrer')
   if (!apiConfig.clientId || !process.env.MS_CLIENT_SECRET || !process.env.NEXT_PUBLIC_USER_PRINCIPLE_NAME) {
-    return res.status(503).json({ error: 'Configure the OAuth app and owner before setup.' })
+    return sendFailure(res, 'setup-incomplete')
   }
   if (req.method === 'GET') {
     const state = randomBytes(24).toString('hex')

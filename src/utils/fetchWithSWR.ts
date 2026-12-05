@@ -16,6 +16,10 @@ export async function fetcher([url, token]: [url: string, token?: string]): Prom
         : axios.get(url))
     ).data
   } catch (err: any) {
+    // A transport failure has no response at all. The old code dereferenced
+    // err.response.status unconditionally and threw a TypeError instead, which made
+    // an offline blip indistinguishable from a server fault downstream.
+    if (!err?.response) throw { status: undefined, message: undefined, code: err?.code, request: err?.request }
     throw { status: err.response.status, message: err.response.data }
   }
 }

@@ -1,19 +1,24 @@
 import axios from 'axios'
 import type { NextApiRequest, NextApiResponse } from 'next'
 
-import { encodePath, getAccessToken, getAuthTokenPath } from '.'
+import { encodePath, getAccessToken, getAuthTokenPath, upstreamFailure } from '.'
 import apiConfig from '../../../config/api.config'
 import siteConfig from '../../../config/site.config'
 import { publishedItemPath, validItemId } from '../../utils/graphItemPath'
 import type { OdSearchResult } from '../../types'
+import { guardRoute, sendFailure } from '../../utils/apiErrors'
 
 export default async function handler(req: NextApiRequest, res: NextApiResponse) {
+  return guardRoute(res, '/api/search', () => handleRequest(req, res))
+}
+
+async function handleRequest(req: NextApiRequest, res: NextApiResponse) {
   res.setHeader('Cache-Control', 'private, no-store')
   const { q } = req.query
   if (typeof q !== 'string' || !q.trim()) return res.status(200).json([])
 
   const accessToken = await getAccessToken()
-  if (!accessToken) return res.status(403).json({ error: 'No access token.' })
+  if (!accessToken) return sendFailure(res, 'authorization-required')
   const headers = { Authorization: `Bearer ${accessToken}` }
   const root = encodePath('/')
   const query = encodeURIComponent(q.replace(/'/g, "''").replace(/[?/]/g, ' '))
@@ -45,6 +50,6 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
     res.setHeader('Cache-Control', apiConfig.cacheControlHeader)
     return res.status(200).json(visible)
   } catch (error: any) {
-    return res.status(error?.response?.status ?? 500).json({ error: 'Search request failed.' })
+    return sendFailure(res, upstreamFailure(error))
   }
 }

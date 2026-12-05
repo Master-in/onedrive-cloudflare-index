@@ -83,6 +83,23 @@ Nothing is tenant-verified: consent, app-registration availability, national clo
 - Register the **exact redirect URI** (default `http://localhost`, configurable with `NEXT_PUBLIC_MS_REDIRECT_URI`) on the Web app. In the manual localhost flow the operator copies the redirected address; an external callback service is **not** required. Never send the address, codes, tokens, network dumps or issued download links to support. See [redirect URI restrictions](https://learn.microsoft.com/en-us/entra/identity-platform/reply-url). Delegated consent must cover the configured scopes, including profile access for `/me`, file read and `offline_access`; tenant policy may require admin consent. This is not an app-only/client-credentials integration.
 - Provide persistent Redis reachable over TCP/TLS from the function (for example, a TLS-enabled Upstash Redis connection string in `REDIS_URL`, not an HTTP REST endpoint/token). Use a **fresh, isolated** `KV_PREFIX` per deployment/account/app registration, especially when migrating from shared credentials. Never reuse existing unverified token keys. Configure `baseDirectory` and `protectedRoutes` before deployment. [MGET](https://redis.io/docs/latest/commands/mget/) retrieves both token keys in **one** Redis read instead of two; the access TTL and persistent refresh-token update use a transaction. Restrict Redis access and rotate any previously exposed credentials. The instance is not a multi-user token store.
 
+### When the home page shows an error instead of a listing
+
+Every data route now answers JSON with `{ error, code }` and `Cache-Control: private, no-store` on failure; the browser never receives the framework's HTML 500 page for these paths. Read the `code` to decide what to fix:
+
+| code | status | meaning | what to do |
+| --- | --- | --- | --- |
+| `setup-incomplete` | 503 | `REDIS_URL` is unset on the server | Set `REDIS_URL` (a TCP/TLS Redis URL, not an HTTP REST token) and redeploy |
+| `storage-unavailable` | 503 | Redis rejected or refused the connection | Check the URL, TLS settings and the Upstash instance state; the access token is *not* retried against Graph while storage is down |
+| `authorization-required` | 403 | nothing stored yet, or Graph answered 401/403 | Run the setup wizard again; a revoked consent needs a new authorisation, not a retry |
+| `token-refresh-rejected` | 403 | the stored refresh token was rejected (expired/revoked) | complete the setup flow again; rotate `KV_PREFIX` if the old keys may be stale |
+| `upstream-unavailable` | 502 | Graph did not answer or failed | retry later; nothing from the upstream body is echoed, so check the function log line `[api] <route> failed: <code>` |
+| `not-found` | 404 | the path or item genuinely does not exist | check `baseDirectory` and the requested path |
+
+The server log carries only `[api] <route> failed: <code>` and `[storage] redis connection error`; no token, connection string or upstream body is logged. Reproduce the classification offline with `node tests/api-errors.test.mjs` (missing `REDIS_URL`, unreachable store, empty store, rejected refresh, healthy listing, Graph 5xx/404/401).
+
+What is **not** proven here: the exact reason a specific deployment failed. The offline suite shows that each of these states produces a distinct, JSON, non-cacheable answer; only the deployment's own response `code` and function log identify which one is happening in production.
+
 ### Manual acceptance (owner runs privately on a disposable, access-controlled deployment)
 
 1. Configure the private environment in the deployment dashboard. Use a non-sensitive test folder and fixture files, including a subfolder with a password. Do not paste real values into examples, chat, screenshots, logs or git. Rebuild and open the site's setup flow over HTTPS. Test consent with the intended account type; confirm a different test owner is rejected without replacing the configured drive.

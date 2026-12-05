@@ -95,7 +95,9 @@ test('refresh stores both keys once, respects rotation or missing replacement, h
   assert.equal(await index.getAccessToken(),'new-access'); assert.equal(counters.writes,1); assert.equal(db.get('test:refresh_token'),'new-refresh')
   db.delete('test:access_token'); replies.push({expires_in:3600,access_token:'second-access'})
   assert.equal(await index.getAccessToken(),'second-access'); assert.equal(db.get('test:refresh_token'),'new-refresh')
-  db.delete('test:access_token'); replies.push(Object.assign(new Error(),{response:{data:{error:'invalid_grant'}}})); assert.equal(await index.getAccessToken(),''); assert.equal(counters.writes,2)
+  db.delete('test:access_token'); replies.push(Object.assign(new Error(),{response:{data:{error:'invalid_grant'}}}))
+  // A rejected grant is a typed, non-retryable state now: callers answer 403 instead of an empty token.
+  await assert.rejects(() => index.getAccessToken(), (e) => e.code === 'token-refresh-rejected'); assert.equal(counters.writes,2)
 })
 
 test('setup uses PKCE/state, verifies the exact grant owner, and never serializes tokens', async () => {

@@ -5,7 +5,8 @@ import axios from 'axios'
 import Cors from 'cors'
 
 import { driveApi, cacheControlHeader } from '../../../config/api.config'
-import { encodePath, getAccessToken, checkAuthRoute } from '.'
+import { guardRoute, sendFailure } from '../../utils/apiErrors'
+import { encodePath, getAccessToken, checkAuthRoute, upstreamFailure } from '.'
 
 // CORS middleware for raw links: https://nextjs.org/docs/api-routes/api-middlewares
 export function runCorsMiddleware(req: NextApiRequest, res: NextApiResponse) {
@@ -22,12 +23,13 @@ export function runCorsMiddleware(req: NextApiRequest, res: NextApiResponse) {
 }
 
 export default async function handler(req: NextApiRequest, res: NextApiResponse) {
+  return guardRoute(res, '/api/raw', () => handleRequest(req, res))
+}
+
+async function handleRequest(req: NextApiRequest, res: NextApiResponse) {
   res.setHeader('Cache-Control', 'private, no-store')
   const accessToken = await getAccessToken()
-  if (!accessToken) {
-    res.status(403).json({ error: 'No access token.' })
-    return
-  }
+  if (!accessToken) return sendFailure(res, 'authorization-required')
 
   const { path = '/', odpt = '', proxy = false } = req.query
 
@@ -85,7 +87,7 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
     }
     return
   } catch (error: any) {
-    res.status(error?.response?.status ?? 500).json({ error: error?.response?.data ?? 'Internal server error.' })
+    sendFailure(res, upstreamFailure(error))
     return
   }
 }

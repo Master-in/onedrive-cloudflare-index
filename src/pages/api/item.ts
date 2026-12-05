@@ -1,16 +1,21 @@
 import axios from 'axios'
 import type { NextApiRequest, NextApiResponse } from 'next'
 
-import { checkAuthRoute, getAccessToken } from '.'
+import { checkAuthRoute, getAccessToken, upstreamFailure } from '.'
 import apiConfig from '../../../config/api.config'
 import { publishedItemPath, validItemId } from '../../utils/graphItemPath'
+import { guardRoute, sendFailure } from '../../utils/apiErrors'
 
 export default async function handler(req: NextApiRequest, res: NextApiResponse) {
+  return guardRoute(res, '/api/item', () => handleRequest(req, res))
+}
+
+async function handleRequest(req: NextApiRequest, res: NextApiResponse) {
   res.setHeader('Cache-Control', 'private, no-store')
   const { id } = req.query
   if (!validItemId(id)) return res.status(400).json({ error: 'Invalid driveItem ID.' })
   const accessToken = await getAccessToken()
-  if (!accessToken) return res.status(403).json({ error: 'No access token.' })
+  if (!accessToken) return sendFailure(res, 'authorization-required')
 
   try {
     const { data } = await axios.get(`${apiConfig.driveApi}/items/${encodeURIComponent(id)}`, {
@@ -24,6 +29,6 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
     if (!message) res.setHeader('Cache-Control', apiConfig.cacheControlHeader)
     return res.status(200).json(data)
   } catch (error: any) {
-    return res.status(error?.response?.status ?? 500).json({ error: 'Item request failed.' })
+    return sendFailure(res, upstreamFailure(error))
   }
 }

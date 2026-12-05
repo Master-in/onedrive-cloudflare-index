@@ -5,6 +5,7 @@ import axios from 'axios'
 
 import apiConfig from '../../../config/api.config'
 import siteConfig from '../../../config/site.config'
+import { DataPlaneError, guardRoute, sendFailure } from '../../utils/apiErrors'
 import { requestTokens } from '../../utils/graphOAuth'
 import { compareHashedToken } from '../../utils/protectedRouteHandler'
 import { getOdAuthTokens, storeOdAuthTokens } from '../../utils/odAuthTokenStore'
@@ -36,9 +37,11 @@ export async function getAccessToken(): Promise<string> {
   const { accessToken, refreshToken } = await getOdAuthTokens()
 
   if (typeof accessToken === 'string' && accessToken) return accessToken
+  // Nothing stored yet is a setup state, not a fault: the UI sends the owner to the wizard.
   if (typeof refreshToken !== 'string' || !refreshToken) return ''
   const tokens = await requestTokens({ grant_type: 'refresh_token', refresh_token: refreshToken })
-  if (!tokens) return ''
+  // A rejected grant needs a new authorisation, not a retry.
+  if (!tokens) throw new DataPlaneError('token-refresh-rejected')
   await storeOdAuthTokens(tokens)
   return tokens.accessToken
 }
@@ -127,6 +130,18 @@ export async function checkAuthRoute(
 }
 
 export default async function handler(req: NextApiRequest, res: NextApiResponse) {
+  return guardRoute(res, '/api', () => handleRequest(req, res))
+}
+
+/** Graph status codes the client can act on; anything else is an upstream fault. */
+export function upstreamFailure(error: any): 'not-found' | 'authorization-required' | 'upstream-unavailable' {
+  const status = error?.response?.status
+  if (status === 404) return 'not-found'
+  if (status === 401 || status === 403) return 'authorization-required'
+  return 'upstream-unavailable'
+}
+
+async function handleRequest(req: NextApiRequest, res: NextApiResponse) {
   res.setHeader('Cache-Control', 'private, no-store')
   if (req.method !== 'GET' && req.method !== 'HEAD') {
     res.setHeader('Allow', 'GET, HEAD')
@@ -156,10 +171,8 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
   const accessToken = await getAccessToken()
 
   // Return error 403 if access_token is empty
-  if (!accessToken) {
-    res.status(403).json({ error: 'No access token.' })
-    return
-  }
+  // Nothing stored yet: the client redirects to the setup wizard on 403.
+  if (!accessToken) return sendFailure(res, 'authorization-required')
 
   // Handle protected routes authentication
   const { code, message } = await checkAuthRoute(cleanPath, accessToken, req.headers['od-protected-token'] as string)
@@ -230,6 +243,7 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
     res.setHeader('Cache-Control', cachePolicy)
     return res.status(200).json(nextPage ? { folder, next: nextPage } : { folder })
   } catch (error: any) {
-    return res.status(error?.response?.status ?? 500).json({ error: error?.response?.data ?? 'Internal server error.' })
+    // Never echo the upstream body: it can name accounts, drives and endpoints.
+    return sendFailure(res, upstreamFailure(error))
   }
 }

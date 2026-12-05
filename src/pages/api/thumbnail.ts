@@ -5,16 +5,18 @@ import { posix as pathPosix } from 'path'
 import axios from 'axios'
 import type { NextApiRequest, NextApiResponse } from 'next'
 
-import { checkAuthRoute, encodePath, getAccessToken } from '.'
+import { checkAuthRoute, encodePath, getAccessToken, upstreamFailure } from '.'
 import apiConfig from '../../../config/api.config'
+import { guardRoute, sendFailure } from '../../utils/apiErrors'
 
 export default async function handler(req: NextApiRequest, res: NextApiResponse) {
+  return guardRoute(res, '/api/thumbnail', () => handleRequest(req, res))
+}
+
+async function handleRequest(req: NextApiRequest, res: NextApiResponse) {
   res.setHeader('Cache-Control', 'private, no-store')
   const accessToken = await getAccessToken()
-  if (!accessToken) {
-    res.status(403).json({ error: 'No access token.' })
-    return
-  }
+  if (!accessToken) return sendFailure(res, 'authorization-required')
 
   // Get item thumbnails by its path since we will later check if it is protected
   const { path = '', size = 'medium', odpt = '' } = req.query
@@ -62,7 +64,7 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
       res.status(400).json({ error: "The item doesn't have a valid thumbnail." })
     }
   } catch (error: any) {
-    res.status(error?.response?.status ?? 500).json({ error: error?.response?.data ?? 'Internal server error.' })
+    sendFailure(res, upstreamFailure(error))
   }
   return
 }

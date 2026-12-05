@@ -162,5 +162,8 @@
   "Welcome to your new onedrive-vercel-index 🎉": "आपके नए onedrive-vercel-index में आपका स्वागत है 🎉",
   "What is this?": "यह क्या है?",
   "Where is the auth code? Did you follow step 2 you silly donut?": "ऑथ कोड कहां है? क्या आपने चरण 2 का पालन किया, मूर्ख डोनट?",
-  "Whoops, looks like we got a problem: {{error}}.": "ओह, ऐसा लगता है कि हमें कोई समस्या हो गई है：{{error}}"
+  "Whoops, looks like we got a problem: {{error}}.": "ओह, ऐसा लगता है कि हमें कोई समस्या हो गई है：{{error}}",
+  "Try again": "फिर से प्रयास करें",
+  "We couldn't find this folder.": "हमें यह फ़ोल्डर नहीं मिला।",
+  "The server couldn't load this folder.": "सर्वर यह फ़ोल्डर लोड नहीं कर सका।"
 }
