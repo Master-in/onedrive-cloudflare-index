@@ -3,7 +3,7 @@ module.exports = {
   // App registration id. NEXT_PUBLIC_MS_CLIENT_ID still wins; the literal fallback is the deployment's
   // own registration carried over from the Master-in/Onedrive history, so it keeps working unconfigured.
   clientId: process.env.NEXT_PUBLIC_MS_CLIENT_ID || '8f8b513a-20d5-4149-a4b3-8c2d58554f6d',
-  obfuscatedClientSecret: 'U2FsdGVkX1+0IPueprtjT125g+unMsqmJGO2wttjMVLeD8TurtlF3s1pM0AiHHSvh2ItCbAOdIg7T4RWqK/EGg==',
+  obfuscatedClientSecret: '',
   redirectUri: process.env.NEXT_PUBLIC_MS_REDIRECT_URI || 'http://localhost',
   authApi: `https://login.microsoftonline.com/${encodeURIComponent(process.env.NEXT_PUBLIC_MS_TENANT_ID || 'common')}/oauth2/v2.0/token`,
   driveApi: 'https://graph.microsoft.com/v1.0/me/drive',
