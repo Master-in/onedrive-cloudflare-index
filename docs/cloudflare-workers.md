@@ -1,23 +1,29 @@
 # Deploying to Cloudflare Workers (OpenNext)
 
-**Status: the repository builds a Workers artifact and packages it without errors; nothing has been sent to
-Cloudflare.** The Next.js upgrade that the previous version of this document called a blocker has landed —
-this repository now runs Next.js 16.5.0 with `@opennextjs/cloudflare` 1.20.20 and wrangler 4.171.0 in the
-lockfile. What is verified and what is not is separated below, because the two are easy to confuse.
+**Status: the supplied Workers Builds run built and uploaded this repository's artifact, and the deploy step
+then failed at the API; nothing here covers a version Cloudflare accepted.** On 2026-12-07 the real Linux
+pipeline ran `pnpm run build:worker`,
+compiled, saved `.open-next/worker.js`, uploaded all 314 static assets — and Cloudflare's API then rejected the
+version with **error 10143**, because `WORKER_SELF_REFERENCE` still named `onedrive-vercel-index` while the
+build system had overridden the Worker name to `onedrive`. Both names in `wrangler.jsonc` are now `onedrive`,
+and `tests/worker-deploy-config.test.mjs` holds them together; **no run since that change is reported here**.
+What is verified and what is not is separated below, because the two are easy to confuse.
 
 | Tier | Claim | Evidence |
 | --- | --- | --- |
-| Verified, full — no build involved | The 13 files under `tests/` pass 82 of 82 assertions, and `src/components/fileBrowserLinks.test.cjs` passes 4 of 4 separately; `tsc --noEmit` exit 0; `eslint .` exit 0 with 0 errors and 1 standing warning | commands and exit codes in [Current local checks](#current-local-checks) |
-| Verified, historical only — the `next build` run | `next build --webpack` exited 0 with 13 pages, but **that run used `workerThreads: true`**, the config that broke Workers Builds | the committed config is different and has not been built on this host — see [Current local checks](#current-local-checks) |
+| Verified in the real pipeline | Workers Builds runs this repository's own build command and produces a complete artifact: compile, `Worker saved in .open-next/worker.js`, `Success! Uploaded 314 files`, `Total Upload: 12732.14 KiB` | the pipeline's build log, quoted under [Package size](#package-size) |
+| Verified in the real pipeline | The deploy step **fails**: the Cloudflare API rejected the version with `10143` on the stale self-reference binding | same log; cause and fix under [Worker name](#worker-name-and-matching-it-to-the-dashboard-project) |
+| Verified, full — no build involved | The 14 files under `tests/` run 89 assertions: 84 pass, 0 fail, 5 skip (the build-artifact suite, which needs a build); `src/components/fileBrowserLinks.test.cjs` passes 4 of 4 separately; `tsc --noEmit` exit 0; `eslint .` exit 0 with 0 errors and 1 standing warning | commands and exit codes in [Current local checks](#current-local-checks) |
+| Verified, historical only — the local `next build` | `next build --webpack` exited 0 with 13 pages here, but **that run used `workerThreads: true`**, the config that broke Workers Builds | superseded by the pipeline run above; see [Current local checks](#current-local-checks) |
 | Verified, with local scaffolding | `opennextjs-cloudflare build` produces `.open-next/worker.js` + `.open-next/assets` (317 files), server functions bundled | build log, see [How the build ran here](#how-the-build-ran-here) — on Windows this needed temporary, uncommitted scaffolding |
-| Verified, with local scaffolding | `wrangler deploy --dry-run` reads the real `wrangler.jsonc`, resolves both bindings, and reports the upload size | dry-run log, see [Package size](#package-size) |
+| Verified, historical reading — the dry-run | `wrangler deploy --dry-run` read the real `wrangler.jsonc`, resolved both bindings, and reported the upload size — that run **predates the rename** and prints the old name | dry-run log, see [Package size](#package-size) |
 | Verified, with local scaffolding | The built artifact actually serves requests inside `workerd` (8 locales, static assets, API routes) | route table below — a bare `workerd` binary behind a hand-written service config (custom `ASSETS` service, `NEXT_PRIVATE_MINIMAL_MODE=1`), **not** `pnpm preview` and **not** Cloudflare |
-| **Not verified** | Any Cloudflare account: no Worker, no bucket, no secret, no deployment | — |
-| **Not verified** | `opennextjs-cloudflare preview`, `wrangler dev`, and the Workers Builds pipeline on this machine | attempts failed for host reasons, see [What is not verified](#what-is-not-verified) |
-| **Not verified** | That the committed `workerThreads: false` fix carries a Workers Builds run to completion | the failure it addresses and the reasoning are under [Why `workerThreads` is pinned off](#why-workerthreads-is-pinned-off); the authoritative result is the next dashboard build or a `worker-smoke` run |
-| **Not verified** | That the Workers Builds project is configured to run this repository's scripts at all | the run in the log executed `pnpm run build`, not `pnpm run build:worker` — see [Deploying from the dashboard](#deploying-from-the-dashboard-workers-builds) |
+| **Not verified** | A successful deployment: the supplied run did not get past the version-creation request, so nothing here shows an accepted version, a configured secret, or a served request — and, as one run, nothing here rules out other state in the account either | — |
+| **Not verified** | That the renamed config completes the deploy — the `onedrive`/`onedrive` pairing is derived from the failing log, not observed working | see [What is not verified](#what-is-not-verified) |
+| **Not verified** | `opennextjs-cloudflare preview` and `wrangler dev` on this host | attempts failed for host reasons, see [What is not verified](#what-is-not-verified) |
 
-Nothing below should be read as "I deployed it and it worked".
+Nothing below should be read as "I deployed it and it worked". The furthest any of this got: the pipeline built
+the artifact and uploaded it, and the API refused to create the version.
 
 ## Current local checks
 
@@ -28,21 +34,24 @@ previous pass (7 suites, 42 assertions) and no longer describes this tree.
 
 | Command | Result |
 | --- | --- |
-| `pnpm run build` (`next build --webpack`) | **exit 0, historical** — measured while `workerThreads` was still `true`, i.e. not the committed config. The route table listed 13 pages plus the `/_app` entry: `/404` prerendered, the other twelve server-rendered because every page reaches for `getServerSideProps`. `Compiled successfully in 7.0s` |
 | `pnpm exec tsc --noEmit` | **exit 0**, no diagnostics |
 | `eslint .` — the command `pnpm run lint` runs | **exit 0, 0 errors, 1 warning** — `import/no-anonymous-default-export` in `eslint.config.mjs`. Run here as `node node_modules/eslint/bin/eslint.js .` because this sandbox denies the child-process spawn `pnpm` needs; same CLI, same arguments, same working directory |
-| 13 files under `tests/`, `node <file>` one at a time | **82 assertions, 82 pass, 0 fail** — 7 api-errors, 12 backend-compatibility, 5 build-artifact-ssr, 9 directory-error-state, 7 directory-fetch-to-render, 6 frontend-render, 4 hooks-hydration, 6 i18n-locales, 1 navbar-hydration, 8 next-config-worker-threads, 5 oauth-setup, 4 preview-client-boundary, 8 worker-runtime-boundary |
+| 14 files under `tests/`, `node <file>` one at a time | **89 assertions: 84 pass, 0 fail, 5 skipped** — 7 api-errors, 12 backend-compatibility, 5 *skipped* build-artifact-ssr, 9 directory-error-state, 7 directory-fetch-to-render, 6 frontend-render, 4 hooks-hydration, 6 i18n-locales, 1 navbar-hydration, 8 next-config-worker-threads, 5 oauth-setup, 4 preview-client-boundary, 7 worker-deploy-config, 8 worker-runtime-boundary. The five skips are `build-artifact-ssr`, which needs a completed local build to inspect and therefore cannot assert anything on a host that cannot build; they skip rather than pass silently |
 | `node src/components/fileBrowserLinks.test.cjs` | **4 assertions, 4 pass, 0 fail** — listed separately: it lives in `src/`, not in `tests/`, so it is not counted in that total |
 
-Two caveats about how those were obtained, because both are easy to misread:
+The build rows are deliberately absent. `next build` needs to fork a child process for its TypeScript
+step, and this development sandbox denies it — the attempt stops at `Running TypeScript ... spawn EPERM`,
+`exit 1`, before any page is compiled. So **no build result in this document was produced on this host after
+the last source change**; the artifact the pipeline built is the current evidence, quoted where it is used
+rather than re-derived here.
+
+Two caveats about how the numbers above were obtained, because both are easy to misread:
 
 - The test files must be run **one at a time** here. `node --test tests/` fails with `Error: spawn EPERM`
   from the runner's own child-process spawn — a restriction of this development sandbox, not a failing
   assertion. On an ordinary machine `node --test tests/` runs the same files.
-- **No build has been run against the committed config.** The exit 0 above belongs to the earlier
-  `workerThreads: true` tree; this host refuses to spawn child processes, so the current config cannot be built
-  here at all. Everything that needs no build — the 82 assertions, `tsc`, `eslint`, and the workflow's YAML —
-  was re-run after every source change described on this page.
+- Everything that needs no build — the 84 assertions that can run here, `tsc`, `eslint`, and the workflow's
+  YAML — was re-run after every source change described on this page.
 - The lint row is unaffected by the local scratch tree now. `eslint.config.mjs` ignores the root-level
   verification artifacts (`.dsh-*`, `.dsh-*/**`, `.frozen-check/**`, `.npm-cache/**`, `.npm-cache-tmp/**`)
   alongside `.next`/`.open-next`/`.wrangler`, which is what removed the former `7 errors` that all came from
@@ -50,10 +59,11 @@ Two caveats about how those were obtained, because both are easy to misread:
   application, test, and configuration sources are never excluded, so a real error cannot hide behind them.
 
 Why the counts differ from the older record: the page count fell because no route is statically generated in
-this fork (i18n plus per-request Graph calls), and `tests/` grew from 7 files to 13. Every number above was
-summed from the individual files' own output — 82 assertions inside `tests/`, plus 4 in
-`src/components/fileBrowserLinks.test.cjs`, which earlier records folded into a single total. That is why 82
-and 4 are stated separately instead of one round aggregate; no file in this repository sums to the "65" that
+this fork (i18n plus per-request Graph calls), and `tests/` grew from 7 files to 14 — the newest one,
+`tests/worker-deploy-config.test.mjs`, guards the Worker name pairing described below. Every number above was
+counted from the individual files' own output — 89 assertions inside `tests/` (84 of them able to run here),
+plus 4 in `src/components/fileBrowserLinks.test.cjs`, which earlier records folded into a single total. That is
+why they are stated separately instead of one round aggregate; no file in this repository sums to the "65" that
 appeared in review notes, and none of them should be quoted as a total without re-running.
 `tests/smoke/worker-preview.mjs` is a fourth kind of check: not a `node:test` file and not counted above, it is
 the HTTP contract the `worker-smoke` workflow runs against a live `wrangler dev` on loopback.
@@ -129,6 +139,13 @@ The fix is therefore committed configuration, not a build variable: `next.config
 explicitly so it is not switched back on later. Nothing has to be set in the dashboard, and `pnpm run
 build:worker` takes the same path on Linux, on macOS, and in Workers Builds.
 
+**The 2026-12-07 Workers Builds run did not repeat that failure.** Its log shows `pnpm run build:worker` on
+Linux compiling and reaching `Worker saved in .open-next/worker.js`, and the earlier
+`ERR_WORKER_INVALID_EXEC_ARGV` does not appear in it. The log does not record that run's own
+`NODE_OPTIONS`, so this says the stock build command got past the point where the old one stopped — not that
+a particular environment was in force. The deploy that followed failed for an
+unrelated reason (the self-reference name, below).
+
 `tests/next-config-worker-threads.test.mjs` holds that in place — 8 assertions, none of which needs a build.
 It evaluates `next.config.js` in a VM sandbox and checks that the config leaves `NODE_OPTIONS` untouched, keeps
 `workerThreads: false`, sets neither of the two removed overrides, and preserves `i18n`, `trailingSlash` and
@@ -154,6 +171,7 @@ The regression test asserts they stay absent: re-adding either would be a silent
 | `public/_headers` | Static-asset cache policy, copied into `.open-next/assets` by the build. |
 | `.dev.vars.example` | Local Worker env template: only `NEXTJS_ENV=development`. The real `.dev.vars` is git-ignored. |
 | `tests/next-config-worker-threads.test.mjs` | Static guard, run first in CI: evaluates `next.config.js` in a VM sandbox (no build, no child process), replays the pre-fix config from HEAD as a negative control, and asserts the workflow still builds under the recorded `NODE_OPTIONS`. |
+| `tests/worker-deploy-config.test.mjs` | Parses the real `wrangler.jsonc` with the repository's own TypeScript (`parseConfigFileTextToJson`, no new dependency) and fails if the Worker name and `WORKER_SELF_REFERENCE.service` ever drift apart again. Its negative controls are replayed in memory, so the guard is shown to reject them without editing the tree: one is the shape the pipeline log reports (top-level `name` overridden to the project name, stale `service` left behind), the other a simulated all-legacy config that is consistent with itself and wrong for this project. |
 | `.github/workflows/worker-smoke.yml` | Linux, read-only CI: that guard, then the committed `build:worker` → dry-run → `wrangler dev` → HTTP contract check. The build step carries `NODE_OPTIONS=--use-openssl-ca`, the flag the failing Workers Builds run had, so it fails the way that build did instead of passing quietly. |
 | `tests/smoke/worker-preview.mjs` | The contract the workflow asserts over loopback: `/` and `/zh-CN/` as `text/html` with a matching `lang`, a real `/_next/static/*.js` taken from the served document, and `/api/?path=/` as a clean `503 setup-incomplete` JSON that echoes no secret. |
 | `.gitignore` | `/.open-next/`, `/.wrangler/`, `.dev.vars`, `cloudflare-env.d.ts`. |
@@ -163,14 +181,14 @@ The regression test asserts they stay absent: re-adding either would be a silent
 ```jsonc
 {
   "$schema": "./node_modules/wrangler/config-schema.json",
-  "name": "onedrive-vercel-index",
+  "name": "onedrive",
   "main": ".open-next/worker.js",
   "upload_source_maps": true,
   "compatibility_date": "2026-12-07",
   "compatibility_flags": ["nodejs_compat", "global_fetch_strictly_public"],
   "assets": { "directory": ".open-next/assets", "binding": "ASSETS" },
   "services": [
-    { "binding": "WORKER_SELF_REFERENCE", "service": "onedrive-vercel-index" }
+    { "binding": "WORKER_SELF_REFERENCE", "service": "onedrive" }
   ],
   "observability": { "enabled": true }
 }
@@ -208,20 +226,51 @@ this layout.
 
 ## Worker name, and matching it to the dashboard project
 
-`name` in `wrangler.jsonc` (`onedrive-vercel-index`) is the deploy target **and** the string
-`WORKER_SELF_REFERENCE.service` must equal it. The Worker calls itself through that binding for on-demand
-revalidation and ISR re-renders; a mismatch fails at runtime, not at deploy time.
+Both names in `wrangler.jsonc` are `onedrive`: the top-level `name` **and** `WORKER_SELF_REFERENCE.service`.
+The Worker calls itself through that binding for on-demand revalidation and ISR re-renders; the two have to
+agree, and the failure when they do not is the one that actually happened here.
+
+The pipeline reported it in two steps. First a warning that names the mechanism:
+
+```
+▲ [WARNING] Failed to match Worker name. Your config file is using the Worker name "onedrive-vercel-index",
+but the CI system expected "onedrive". Overriding using the CI provided Worker name.
+```
+
+Then, after the asset upload succeeded, the API rejected the whole version:
+
+```
+✘ [ERROR] A request to the Cloudflare API (/accounts/<redacted>/workers/scripts/onedrive/versions) failed.
+  Service binding 'WORKER_SELF_REFERENCE' references Worker 'onedrive-vercel-index' which was not found.
+  Verify the Worker exists in your account and that the service name in your configuration is correct.
+  [code: 10143]
+```
+
+The important part is the asymmetry: **Workers Builds rewrites only the top-level `name`**, because that is
+the Worker it was told to deploy. It does not rewrite `services[].service`. So a config whose `name` merely
+disagrees gets silently corrected and deployed, while a self-reference pointing at the old name survives into
+the upload and fails there — after the build and the asset upload have already succeeded, which is why the
+error looks like a binding problem rather than a naming one.
 
 Practical consequences:
 
-- If you create the Worker by importing a repository, whatever name the dashboard assigns must equal `name`.
-  If the name is taken, change **both** `name` and `services[0].service` in the same commit.
-- A terminal `pnpm run deploy` creates or updates the Worker named `onedrive-vercel-index` in the currently
-  authenticated account. It does not rename an existing project, and it will not reuse a Pages project.
-- Two Workers cannot share a name in one account. Renaming the Worker after the fact also invalidates the
-  `WORKER_SELF_REFERENCE` binding until the config is updated.
+- Keep `name` equal to the Workers Builds project name. If the project is called `onedrive`, the config says
+  `onedrive`; do not rely on the CI override, because it repairs only half of the pair.
+- Change **both** `name` and `services[0].service` in the same commit, always. `tests/worker-deploy-config.test.mjs`
+  enforces exactly that, including the case the CI override hides (top-level name correct, binding stale).
+- A terminal `pnpm run deploy` creates or updates the Worker named `onedrive` in the currently authenticated
+  account. It does not rename an existing project, and it will not reuse a Pages project.
+- Two Workers cannot share a name in one account. Renaming the Worker afterwards also invalidates the
+  `WORKER_SELF_REFERENCE` binding until the config is updated — the same 10143, one deploy later.
+
+The repository directory, the npm package name and the OAuth routes keep their original names. Only the two
+Worker identity fields are `onedrive`; `/onedrive-vercel-index-oauth/step-1` is unchanged.
 
 ## How the build ran here
+
+Skip this section if you only want the deployment result: the pipeline's own Linux build is the stock one, and
+it is quoted under [Package size](#package-size). What follows is the *local* Windows build, kept because it
+is the run that produced the artifact served and probed further down.
 
 `pnpm run build:worker` was executed on Windows 11 with Node 24.20.0. The log records:
 
@@ -252,30 +301,46 @@ compiled successfully.
 
 ## Package size
 
-`wrangler deploy --dry-run` (wrangler 4.171.0, real `wrangler.jsonc`, no Cloudflare account) reports:
+The authoritative reading is the pipeline's own, from the 2026-12-07 Workers Builds run — wrangler 4.171.0 on
+Cloudflare's Linux image, the real config, and a real upload:
 
 ```
-✨ Read 338 files from the assets directory ...\.open-next\assets
-Total Upload: 15558.24 KiB / gzip: 3756.72 KiB
+✨ Success! Uploaded 314 files (1.44 sec)
+Total Upload: 12732.14 KiB / gzip: 3013.51 KiB
 env.WORKER_SELF_REFERENCE (onedrive-vercel-index) Worker
 env.ASSETS                        Assets
 ```
 
-- The 338 files are the assets directory plus the entries wrangler adds; the 317 figure above counts
-  `.open-next/assets` alone. Both numbers are normal, and both are far below the static-asset limits
-  (20,000 files per Worker version on Free, 100,000 on Paid; 25 MiB for any individual asset).
+That binding line is printed verbatim in the log, and it is what the deploy request was rejected on: the build
+system had already overridden the Worker name to `onedrive`, so the self-reference still named
+`onedrive-vercel-index`.
+
 - **The size limit that applies is 64 MiB of *uncompressed* bundle, and it is the same on Free and Paid.**
   Cloudflare's limits page states it directly: "Worker size (uncompressed) 64 MiB / 64 MiB" and "There is no
-  compressed size limit. Only the uncompressed bundle size counts." The `Total Upload` figure wrangler
-  prints — 15558.24 KiB ≈ 15.2 MiB here — is that uncompressed number; the `gzip: 3756.72 KiB` on the same
-  line is informational. At 15.2 MiB this artifact sits at roughly a quarter of the 64 MiB limit on either
-  plan. Nothing about this reading requires a paid plan, and no size check can be predicted to fail.
-- Two `direct-eval` warnings are emitted from `handler.mjs` (esbuild refusing to bundle a runtime eval in a
-  dependency). They are warnings; the upload proceeds.
+  compressed size limit. Only the uncompressed bundle size counts." The `Total Upload` figure — 12732.14 KiB
+  ≈ 12.4 MiB here — is that uncompressed number; the `gzip` figure on the same line is informational. At
+  12.4 MiB this artifact sits well under the 64 MiB ceiling on either plan. Nothing here requires a paid plan,
+  and the upload itself is not what failed.
+- **This log reports a binding error, not a size error.** After 314 of 314 assets had uploaded, the API
+  rejected the version with `10143` on the self-reference binding, and the log carries no size complaint. What
+  a larger artifact would have hit first is not something this run shows.
+- The 314 asset files are below both static-asset limits (20,000 per Worker version on Free, 100,000 on Paid;
+  25 MiB for any individual asset).
+- Two `direct-eval` warnings were emitted from `handler.mjs` (esbuild refusing to bundle a runtime eval in a
+  dependency). The log does not name that dependency, and neither warning stopped the upload; neither is the
+  current failure.
 
-Two honest limits on this evidence: the dry-run numbers come from wrangler 4.171.0 on 2026-12-07 and will
-move with any dependency bump, and a dry-run never contacts Cloudflare, so no account-side check (quota,
-name collision, startup time) has been exercised.
+An earlier, **historical** dry-run on this host — same wrangler version, no account, before the rename —
+reported `Read 338 files`, `Total Upload: 15558.24 KiB / gzip: 3756.72 KiB`, and
+`env.WORKER_SELF_REFERENCE (onedrive-vercel-index)`, i.e. the **old** Worker name. It is kept here only
+because it is the one reading that exercises wrangler's resolution without a network round trip; the numbers
+differ from the pipeline's because it was a scaffolded Windows build of a slightly different tree. Do not quote
+it as the deploy-time size.
+
+Two honest limits on the pipeline reading: it is one run of wrangler 4.171.0 on 2026-12-07 and will move with
+any dependency bump, and it stopped at the version-creation request — the account API was reached and it
+validated the bindings, but nothing beyond that point (a created version, a startup, a served request) is
+observed here.
 
 Reproduce without touching an account — from a shell that is allowed to spawn child processes (wrangler
 forks one for its esbuild step, so a locked-down sandbox fails here with `Error: spawn EPERM` before any
@@ -386,17 +451,20 @@ produces a bundle that talks to the wrong app registration. That is the reason W
    `.open-next/worker.js`, so whatever was deployed could not be the Worker this repository describes.
 
    The Worker name the dashboard assigns must equal `name` in `wrangler.jsonc`, because
-   `WORKER_SELF_REFERENCE` resolves by name.
+   `WORKER_SELF_REFERENCE` resolves by name — and, as the failing run showed, the build system overwrites only
+   `name`, never the binding's `service`. Both are `onedrive` here for that reason.
 4. **Build variables and secrets.** Add the `NEXT_PUBLIC_*` values. Without them the build still succeeds but
    produces a bundle pointing at `http://localhost` and the wrong client id.
 5. **Runtime variables and secrets.** Add `MS_CLIENT_SECRET` and `REDIS_URL` as **secrets**. `REDIS_URL`
    must be the TCP form (`rediss://…:6379`); the HTTP REST endpoint is not what `ioredis` speaks.
 6. **Deploy.** The build log must end with wrangler uploading `.open-next/worker.js` and the asset count from
    `.open-next/assets`. Compare the printed `Total Upload` against the 64 MiB uncompressed limit — see
-   [Package size](#package-size). What fails here, in practice, is a name that does not match the configured
-   Worker or a binding that cannot be resolved, not the bundle size.
+   [Package size](#package-size). The failure on record here is a binding that could not be resolved: `10143`
+   on the self-reference, with the log's name-override warning as its lead-up. Bundle size is not what the
+   recorded runs failed on.
 7. **Smoke test, in this order.** `/api` returns a listing (proves Graph + Redis), `/de` and `/zh-CN` return
    translated pages, then `/onedrive-vercel-index-oauth/step-1` completes a full authorisation round trip.
+   The OAuth path keeps its original name — only the Worker identity is `onedrive`.
    `/_next/image` is expected to fail until image optimisation is configured — see below.
 8. **Custom domain.** Settings → Domains & Routes. Adding the route changes the callback URL, so update Entra
    and `NEXT_PUBLIC_MS_REDIRECT_URI` together.
@@ -438,10 +506,17 @@ from a missing credential:
    directory, add a narrow ignore for that directory rather than changing the sources — that is how the
    root-level scratch artifacts (`.dsh-*`, `.frozen-check/**`, `.npm-cache/**`) are handled in
    `eslint.config.mjs`.
-3. `pnpm exec wrangler deploy --dry-run` — proves wrangler parses `wrangler.jsonc`, resolves
-   `WORKER_SELF_REFERENCE` and `ASSETS`, and reports an upload size. A missing `main`, a bad
-   `compatibility_date`, or a name mismatch surfaces here. It needs a shell that can spawn a child process.
-4. Serve the artifact and probe it (the `workerd` harness described under
+3. `node tests/worker-deploy-config.test.mjs` — parses `wrangler.jsonc` with the repository's own
+   TypeScript and fails if `name` and `WORKER_SELF_REFERENCE.service` differ, which is the one mistake that
+   got past every other check here. It needs no account, no build and no child process, so it runs anywhere,
+   including this sandbox.
+4. `pnpm exec wrangler deploy --dry-run` — shows that wrangler parses `wrangler.jsonc`, resolves
+   `WORKER_SELF_REFERENCE` and `ASSETS`, and reports an upload size; a missing `main` or a malformed
+   `compatibility_date` shows up here. It needs a shell that can spawn a child process. What it cannot do is
+   confirm anything on the account side: it does not ask Cloudflare whether the referenced Worker exists or
+   whether `name` matches the project it deploys into, so the stale self-reference that produced `10143` was
+   locally clean.
+5. Serve the artifact and probe it (the `workerd` harness described under
    [What the built Worker actually serves](#what-the-built-worker-actually-serves)). With no secrets
    configured, the expected results are exactly the ones in the route table: eight locales at 200
    `text/html`, static assets at 200, and `503` with
@@ -449,18 +524,24 @@ from a missing credential:
    `/api/thumbnail/*`. That 503 comes from `src/utils/apiErrors.ts` mapping `DataPlaneError('setup-incomplete')`,
    so it means *the route loaded and correctly found no configuration* — a genuine routing or bundling
    failure looks completely different (500, or a module resolution error at startup).
-5. If the 503s do not appear and the routes return 500 instead, the bundling is at fault: check that
+6. If the 503s do not appear and the routes return 500 instead, the bundling is at fault: check that
    `nodejs_compat` survived in `wrangler.jsonc` and that `compatibility_date` was not moved before
    2024-09-23.
 
 ## What is not verified
 
-- **Nothing has been deployed.** No account was touched, no secret was set, no DNS record was created.
+- **A successful deployment.** The supplied run reached the upload and was rejected by the API with `10143`,
+  so it says nothing about an accepted version, a configured secret, or a served request — and, as one run, it
+  says nothing about the rest of the account's state either.
+- **That the renamed config deploys.** `name` and `service` are both `onedrive` now and
+  `tests/worker-deploy-config.test.mjs` holds them equal, but the pairing is *derived* from the failing log —
+  the next Workers Builds run is what proves it. Treat the first successful run as the confirmation, not this
+  page.
 - **`opennextjs-cloudflare preview` and `wrangler dev` were not observed working on this host.** Attempts
   failed for host reasons (process spawning restrictions in the development sandbox, and the adapter's
   Windows caveat); the successful artifact was produced by the scaffolding described above and served by a
-  bare `workerd`. A stock Linux run is still the one to trust. The same restriction applies to the dry-run
-  above: re-running `wrangler deploy --dry-run` in a normal shell here still exits 1 with `Error: spawn
+  bare `workerd`. A stock Linux run is still the one to trust. The same restriction applies to a local
+  dry-run: re-running `wrangler deploy --dry-run` in a normal shell here still exits 1 with `Error: spawn
   EPERM` raised inside `wrangler/bin/wrangler.js`, with no Cloudflare configuration involved.
 - **`ioredis` over TLS on Workers.** `node:net` maps to `cloudflare:sockets` and can open TCP, but Workers'
   TLS support is documented as partial and every reachable Redis offering requires TLS. A failure shows up as
@@ -476,10 +557,11 @@ from a missing credential:
   during `next dev`; this app does not use it. Adding it is optional and requires editing `next.config.js`.
 - **Real tenant, real Graph, real Redis, browser viewports, interactive states** — unchanged from
   [docs/verification.md](verification.md), which lists them as not covered.
-- **Whether `workerThreads: false` is enough.** The failure is reproduced and explained, and the config value
-  is Next.js' own default, but no Workers Builds run has yet been observed to go through it end to end. What
-  `NODE_OPTIONS=--use-openssl-ca pnpm run build:worker` does on Linux in the `worker-smoke` workflow is the
-  nearest local proxy for that pipeline.
+- **Nothing beyond the build for the `workerThreads: false` fix.** What is observed: the 2026-12-07 run's log
+  shows `pnpm run build:worker` compiling on Linux and saving `.open-next/worker.js`, with no
+  `ERR_WORKER_INVALID_EXEC_ARGV` line. The log does not state that run's own `NODE_OPTIONS`, so the exact
+  environment is not proven either way. What remains unobserved is the deploy step after it, which failed for
+  the naming reason above.
 - **Version drift.** 1.20.20 / 4.171.0 are today's resolutions. The adapter's `next` peer moves with every
   Next.js security release; re-check `pnpm info @opennextjs/cloudflare peerDependencies` before upgrading.
 
@@ -508,3 +590,5 @@ why every Workers file here is checked in by hand and configured explicitly.
   <https://developers.cloudflare.com/workers/framework-guides/web-apps/opennext/>.
 - Workers Builds — build command / deploy command split and build-time variables:
   <https://developers.cloudflare.com/workers/ci-cd/builds/configuration/>.
+- Service bindings — what `10143` means and why the referenced Worker must already exist:
+  <https://developers.cloudflare.com/workers/configuration/bindings/about-service-bindings/>.

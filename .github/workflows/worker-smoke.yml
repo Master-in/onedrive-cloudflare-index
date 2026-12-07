@@ -65,6 +65,12 @@ jobs:
         # before a build could spend minutes reproducing it.
         run: node tests/next-config-worker-threads.test.mjs
 
+      - name: Check the deploy target
+        # Workers Builds overrides wrangler.jsonc's top-level "name" with the project name but
+        # never the services array, so a stale WORKER_SELF_REFERENCE only shows up at deploy time
+        # as error 10143. Parse the real config before the build instead.
+        run: node tests/worker-deploy-config.test.mjs
+
       - name: Build the Worker
         # The Workers Builds run that broke had NODE_OPTIONS=--use-openssl-ca, and Node refuses
         # that flag inside a worker. Reproducing it here is what makes this job fail the way that

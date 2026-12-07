@@ -36,8 +36,9 @@ Showcase, share, preview, and download files inside *your* OneDrive with onedriv
 > Graph and why.
 >
 > **Deploying to Cloudflare Workers?** Read [docs/cloudflare-workers.md](docs/cloudflare-workers.md) first:
-> the Worker config, the OpenNext adapter and wrangler are checked in, and the Workers artifact now builds and
-> packages locally, but nothing has been deployed to Cloudflare.
+> the Worker config, the OpenNext adapter and wrangler are checked in, and the Workers Builds pipeline compiles
+> and uploads the artifact — but the deploy step has not succeeded: Cloudflare rejected the version with error 10143
+> on a stale self-reference binding, and no run since the rename is reported yet.
 
 ## Discussion
 
@@ -142,7 +143,7 @@ Documentation is hosted at [ovi.swo.moe](https://ovi.swo.moe/).
 - In-repo notes for this fork:
   - [docs/backend-compatibility.md](docs/backend-compatibility.md) — Graph v1.0 / OAuth behaviour, what changed from the upstream baseline, and how each claim is checked offline.
   - [docs/verification.md](docs/verification.md) — the exact commands that were run in an earlier pass (build, lint, typecheck, seven test suites), what passed, and which items still need a real tenant, a real Redis, or a real browser. Predates the Next.js 16 migration; the current numbers are in docs/cloudflare-workers.md.
-  - [docs/cloudflare-workers.md](docs/cloudflare-workers.md) — deploying this fork to Cloudflare Workers with the OpenNext adapter: the checked-in `wrangler.jsonc` / `open-next.config.ts` / `public/_headers`, the dashboard build settings, how the environment variables split between build and runtime, what was verified locally, and what still needs a real Cloudflare account.
+  - [docs/cloudflare-workers.md](docs/cloudflare-workers.md) — deploying this fork to Cloudflare Workers with the OpenNext adapter: the checked-in `wrangler.jsonc` / `open-next.config.ts` / `public/_headers`, the dashboard build settings, how the environment variables split between build and runtime, why the Worker name and its self-reference binding have to match, and what the recorded pipeline run showed versus what still needs a real Cloudflare account.
 - I didn't find a solution / My problem is unique? [Find help in discussion forum](https://github.com/spencerwooo/onedrive-vercel-index/discussions).
 
 ## Server-*less* (free)?
