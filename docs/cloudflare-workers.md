@@ -7,12 +7,15 @@ lockfile. What is verified and what is not is separated below, because the two a
 
 | Tier | Claim | Evidence |
 | --- | --- | --- |
-| Verified, full | `next build --webpack` exits 0 (13 pages: `/404` prerendered, the other 12 server-rendered); the 12 files under `tests/` pass 74 of 74 assertions, and `src/components/fileBrowserLinks.test.cjs` passes 4 of 4 separately; `tsc --noEmit` exit 0; `eslint .` exit 0 with 0 errors | commands and exit codes in [Current local checks](#current-local-checks) |
+| Verified, full — no build involved | The 13 files under `tests/` pass 82 of 82 assertions, and `src/components/fileBrowserLinks.test.cjs` passes 4 of 4 separately; `tsc --noEmit` exit 0; `eslint .` exit 0 with 0 errors and 1 standing warning | commands and exit codes in [Current local checks](#current-local-checks) |
+| Verified, historical only — the `next build` run | `next build --webpack` exited 0 with 13 pages, but **that run used `workerThreads: true`**, the config that broke Workers Builds | the committed config is different and has not been built on this host — see [Current local checks](#current-local-checks) |
 | Verified, with local scaffolding | `opennextjs-cloudflare build` produces `.open-next/worker.js` + `.open-next/assets` (317 files), server functions bundled | build log, see [How the build ran here](#how-the-build-ran-here) — on Windows this needed temporary, uncommitted scaffolding |
 | Verified, with local scaffolding | `wrangler deploy --dry-run` reads the real `wrangler.jsonc`, resolves both bindings, and reports the upload size | dry-run log, see [Package size](#package-size) |
 | Verified, with local scaffolding | The built artifact actually serves requests inside `workerd` (8 locales, static assets, API routes) | route table below — a bare `workerd` binary behind a hand-written service config (custom `ASSETS` service, `NEXT_PRIVATE_MINIMAL_MODE=1`), **not** `pnpm preview` and **not** Cloudflare |
 | **Not verified** | Any Cloudflare account: no Worker, no bucket, no secret, no deployment | — |
 | **Not verified** | `opennextjs-cloudflare preview`, `wrangler dev`, and the Workers Builds pipeline on this machine | attempts failed for host reasons, see [What is not verified](#what-is-not-verified) |
+| **Not verified** | That the committed `workerThreads: false` fix carries a Workers Builds run to completion | the failure it addresses and the reasoning are under [Why `workerThreads` is pinned off](#why-workerthreads-is-pinned-off); the authoritative result is the next dashboard build or a `worker-smoke` run |
+| **Not verified** | That the Workers Builds project is configured to run this repository's scripts at all | the run in the log executed `pnpm run build`, not `pnpm run build:worker` — see [Deploying from the dashboard](#deploying-from-the-dashboard-workers-builds) |
 
 Nothing below should be read as "I deployed it and it worked".
 
@@ -25,17 +28,21 @@ previous pass (7 suites, 42 assertions) and no longer describes this tree.
 
 | Command | Result |
 | --- | --- |
-| `pnpm run build` (`next build --webpack`) | **exit 0**. The route table lists 13 pages plus the `/_app` entry: `/404` is prerendered, the other twelve are server-rendered because every page reaches for `getServerSideProps`. `Compiled successfully in 7.0s` |
+| `pnpm run build` (`next build --webpack`) | **exit 0, historical** — measured while `workerThreads` was still `true`, i.e. not the committed config. The route table listed 13 pages plus the `/_app` entry: `/404` prerendered, the other twelve server-rendered because every page reaches for `getServerSideProps`. `Compiled successfully in 7.0s` |
 | `pnpm exec tsc --noEmit` | **exit 0**, no diagnostics |
 | `eslint .` — the command `pnpm run lint` runs | **exit 0, 0 errors, 1 warning** — `import/no-anonymous-default-export` in `eslint.config.mjs`. Run here as `node node_modules/eslint/bin/eslint.js .` because this sandbox denies the child-process spawn `pnpm` needs; same CLI, same arguments, same working directory |
-| 12 files under `tests/`, `node <file>` one at a time | **74 assertions, 74 pass, 0 fail** — 7 api-errors, 12 backend-compatibility, 5 build-artifact-ssr, 9 directory-error-state, 7 directory-fetch-to-render, 6 frontend-render, 4 hooks-hydration, 6 i18n-locales, 1 navbar-hydration, 5 oauth-setup, 4 preview-client-boundary, 8 worker-runtime-boundary |
-| `node src/components/fileBrowserLinks.test.cjs` | **4 assertions, 4 pass, 0 fail** — listed separately: it lives in `src/`, not in `tests/`, so it is not part of the 74 |
+| 13 files under `tests/`, `node <file>` one at a time | **82 assertions, 82 pass, 0 fail** — 7 api-errors, 12 backend-compatibility, 5 build-artifact-ssr, 9 directory-error-state, 7 directory-fetch-to-render, 6 frontend-render, 4 hooks-hydration, 6 i18n-locales, 1 navbar-hydration, 8 next-config-worker-threads, 5 oauth-setup, 4 preview-client-boundary, 8 worker-runtime-boundary |
+| `node src/components/fileBrowserLinks.test.cjs` | **4 assertions, 4 pass, 0 fail** — listed separately: it lives in `src/`, not in `tests/`, so it is not counted in that total |
 
 Two caveats about how those were obtained, because both are easy to misread:
 
 - The test files must be run **one at a time** here. `node --test tests/` fails with `Error: spawn EPERM`
   from the runner's own child-process spawn — a restriction of this development sandbox, not a failing
   assertion. On an ordinary machine `node --test tests/` runs the same files.
+- **No build has been run against the committed config.** The exit 0 above belongs to the earlier
+  `workerThreads: true` tree; this host refuses to spawn child processes, so the current config cannot be built
+  here at all. Everything that needs no build — the 82 assertions, `tsc`, `eslint`, and the workflow's YAML —
+  was re-run after every source change described on this page.
 - The lint row is unaffected by the local scratch tree now. `eslint.config.mjs` ignores the root-level
   verification artifacts (`.dsh-*`, `.dsh-*/**`, `.frozen-check/**`, `.npm-cache/**`, `.npm-cache-tmp/**`)
   alongside `.next`/`.open-next`/`.wrangler`, which is what removed the former `7 errors` that all came from
@@ -43,11 +50,13 @@ Two caveats about how those were obtained, because both are easy to misread:
   application, test, and configuration sources are never excluded, so a real error cannot hide behind them.
 
 Why the counts differ from the older record: the page count fell because no route is statically generated in
-this fork (i18n plus per-request Graph calls), and `tests/` grew from 7 files to 12. Every number above was
-summed from the individual files' own output — 74 assertions inside `tests/`, plus 4 in
-`src/components/fileBrowserLinks.test.cjs`, which earlier records folded into a single total. That is why 74
+this fork (i18n plus per-request Graph calls), and `tests/` grew from 7 files to 13. Every number above was
+summed from the individual files' own output — 82 assertions inside `tests/`, plus 4 in
+`src/components/fileBrowserLinks.test.cjs`, which earlier records folded into a single total. That is why 82
 and 4 are stated separately instead of one round aggregate; no file in this repository sums to the "65" that
 appeared in review notes, and none of them should be quoted as a total without re-running.
+`tests/smoke/worker-preview.mjs` is a fourth kind of check: not a `node:test` file and not counted above, it is
+the HTTP contract the `worker-smoke` workflow runs against a live `wrangler dev` on loopback.
 
 ## Toolchain actually installed
 
@@ -90,6 +99,52 @@ The difference matters:
 - Prefer the adapter's CLI over `wrangler` directly. `build` compiles Next.js and rewrites the output for
   the Workers runtime; `preview` and `deploy` populate the cache, then hand off to wrangler.
 
+## Why `workerThreads` is pinned off
+
+The first real Workers Builds run — the Cloudflare dashboard pipeline, building this repository — failed after
+the Next.js compile, which is the one failure mode a local `next build` on an ordinary machine never shows:
+
+```
+✓ Compiled successfully in 10.7s
+Collecting page data using 1 worker ...
+Error [ERR_WORKER_INVALID_EXEC_ARGV]: Initiated Worker with invalid NODE_OPTIONS env variable:
+--use-openssl-ca is not allowed in NODE_OPTIONS
+```
+
+The chain, every link read from the installed packages rather than guessed:
+
+- That build ran with `NODE_OPTIONS=--use-openssl-ca` — the log names the flag, and nothing more about the
+  build machine is claimed here. Node's main process accepts it.
+- Next.js copies the parent's `NODE_OPTIONS` into every build worker's environment
+  (`next/dist/lib/worker/index.js`, `buildWorkerEnv`: `env.NODE_OPTIONS = formatted.nodeOptions`).
+- With `experimental.workerThreads` enabled those workers are `worker_threads`, and Node refuses the flag
+  inside one (`next/dist/lib/worker/worker-pool.js`, `_spawnWorker` → `_createThread` → `_newThread`). The
+  retry that drops rejected flags only recovers flags that arrived through `process.execArgv`, so a flag that
+  came in through `NODE_OPTIONS` cannot be recovered and the build stops there.
+- With `workerThreads` off, the same workers are child processes (`child_process.fork`), where the identical
+  `NODE_OPTIONS` is legal.
+
+The fix is therefore committed configuration, not a build variable: `next.config.js` sets
+`experimental.workerThreads: false`, which is also Next.js' own default (`config-shared.js`), written out
+explicitly so it is not switched back on later. Nothing has to be set in the dashboard, and `pnpm run
+build:worker` takes the same path on Linux, on macOS, and in Workers Builds.
+
+`tests/next-config-worker-threads.test.mjs` holds that in place — 8 assertions, none of which needs a build.
+It evaluates `next.config.js` in a VM sandbox and checks that the config leaves `NODE_OPTIONS` untouched, keeps
+`workerThreads: false`, sets neither of the two removed overrides, and preserves `i18n`, `trailingSlash` and
+`reactStrictMode`. The pre-fix config from HEAD is replayed through the same guard in memory, so the guard is
+shown to reject `workerThreads: true` — without editing the working tree to prove it. The workflow half checks
+that `worker-smoke` runs that file *before* the build, builds with `NODE_OPTIONS=--use-openssl-ca`, and adds
+neither `NODE_OPTIONS` nor `NEXT_PRIVATE_MINIMAL_MODE` to the preview. The last assertion is the mechanism
+itself: a worker opened with that flag in its env must be rejected with `ERR_WORKER_INVALID_EXEC_ARGV`, and a
+Node that accepts it makes the test *skip*, never silently pass.
+
+Two neighbours of this setting were deleted in the same commit: `useTypeScriptCli: false` and
+`webpackBuildWorker: false`. Neither is a Next.js default — both were set during the Windows migration, on a
+host that could not run the `tsc` CLI path or fork a webpack build worker (`next/dist/build/index.js`,
+`useBuildWorker`) — and neither is related to this failure, so the config now returns to the framework defaults.
+The regression test asserts they stay absent: re-adding either would be a silent behavioural change, not a fix.
+
 ## What is checked in
 
 | File | Purpose |
@@ -98,6 +153,9 @@ The difference matters:
 | `open-next.config.ts` | Adapter configuration. Deliberately empty (`defineCloudflareConfig()`): no incremental cache is configured because no R2 bucket exists, and adding `r2IncrementalCache` without a bucket breaks `preview`. |
 | `public/_headers` | Static-asset cache policy, copied into `.open-next/assets` by the build. |
 | `.dev.vars.example` | Local Worker env template: only `NEXTJS_ENV=development`. The real `.dev.vars` is git-ignored. |
+| `tests/next-config-worker-threads.test.mjs` | Static guard, run first in CI: evaluates `next.config.js` in a VM sandbox (no build, no child process), replays the pre-fix config from HEAD as a negative control, and asserts the workflow still builds under the recorded `NODE_OPTIONS`. |
+| `.github/workflows/worker-smoke.yml` | Linux, read-only CI: that guard, then the committed `build:worker` → dry-run → `wrangler dev` → HTTP contract check. The build step carries `NODE_OPTIONS=--use-openssl-ca`, the flag the failing Workers Builds run had, so it fails the way that build did instead of passing quietly. |
+| `tests/smoke/worker-preview.mjs` | The contract the workflow asserts over loopback: `/` and `/zh-CN/` as `text/html` with a matching `lang`, a real `/_next/static/*.js` taken from the served document, and `/api/?path=/` as a clean `503 setup-incomplete` JSON that echoes no secret. |
 | `.gitignore` | `/.open-next/`, `/.wrangler/`, `.dev.vars`, `cloudflare-env.d.ts`. |
 
 `wrangler.jsonc` in full:
@@ -289,12 +347,16 @@ produces a bundle that talks to the wrong app registration. That is the reason W
 "Build variables and secrets" section:
 
 - **Build variables and secrets** (dashboard → the Worker → Settings → Build) — consumed by the
-  `opennextjs-cloudflare build` that Workers Builds runs. `NEXT_PUBLIC_*` belong here.
+  `pnpm run build:worker` that Workers Builds runs. `NEXT_PUBLIC_*` belong here.
 - **Runtime variables and secrets** (dashboard → the Worker → Settings → Variables and Secrets, or
   `wrangler secret put`) — read by the deployed Worker. `MS_CLIENT_SECRET` and `REDIS_URL` belong here.
   Secrets cannot be read back once created; losing one means rotating it in Entra or Upstash.
 - A terminal deploy **overwrites** dashboard-set variables unless `--keep-vars` is passed:
-  `pnpm run deploy -- --keep-vars`.
+  `pnpm run deploy -- --keep-vars`. The flag does reach wrangler: the adapter registers
+  `deploy [args..]` and forwards unrecognised arguments to `wrangler deploy`
+  (`@opennextjs/cloudflare/dist/cli/commands/deploy.js` → `utils.js`, `getWranglerArgs`), and wrangler
+  4.171.0 defines `--keep-vars`. Without it, every variable set in the dashboard is replaced by what the
+  deploy command carries.
 - Locally, put them in Next.js `.env` files rather than `.dev.vars`; they are then visible to both
   `next dev` and `wrangler dev`. `.dev.vars` only needs `NEXTJS_ENV` to select which `.env.<name>` loads
   (`production` when unset).
@@ -313,10 +375,15 @@ produces a bundle that talks to the wrong app registration. That is the reason W
 
    | Field | Value |
    | --- | --- |
-   | Build command | `npx opennextjs-cloudflare build` |
-   | Deploy command | `npx opennextjs-cloudflare deploy -- --keep-vars` |
+   | Build command | `pnpm run build:worker` |
+   | Deploy command | `pnpm run deploy` |
    | Root directory | repository root |
    | Node version | 22.12.0 or newer; set a `NODE_VERSION` build variable if the image default is older. `.nvmrc` says 24.20.0 |
+
+   These are this repository's own `package.json` scripts, so the dashboard and a terminal deploy run the same
+   command. Do **not** leave the dashboard defaults: the recorded failing build log shows
+   `Executing user build command: pnpm run build` — that is `next build`, which produces `.next/` and never
+   `.open-next/worker.js`, so whatever was deployed could not be the Worker this repository describes.
 
    The Worker name the dashboard assigns must equal `name` in `wrangler.jsonc`, because
    `WORKER_SELF_REFERENCE` resolves by name.
@@ -358,7 +425,12 @@ smoke test.
 Everything below runs offline, needs no Cloudflare account, and is the fastest way to tell a config mistake
 from a missing credential:
 
-1. `pnpm run build:worker` — must end with `Worker saved in .open-next/worker.js`.
+1. `node tests/next-config-worker-threads.test.mjs`, then `NODE_OPTIONS=--use-openssl-ca pnpm run
+   build:worker` — the test runs in under a second and fails if `next.config.js` drifts back. The build must end
+   with `Worker saved in .open-next/worker.js`. Prefix the variable because the recorded Workers Builds run had
+   it and it used to stop the build right after a successful compile — see
+   [Why `workerThreads` is pinned off](#why-workerthreads-is-pinned-off). Drop the prefix to confirm the build
+   also passes without it.
 2. `pnpm exec tsc --noEmit` and `eslint .` (what `pnpm run lint` runs) — both must exit 0. `tsc` is silent;
    `eslint` is expected to keep one standing warning, `import/no-anonymous-default-export` on the config file
    itself, and no errors. `open-next.config.ts` stays out of `tsconfig.json` on purpose: it imports a package
@@ -404,6 +476,10 @@ from a missing credential:
   during `next dev`; this app does not use it. Adding it is optional and requires editing `next.config.js`.
 - **Real tenant, real Graph, real Redis, browser viewports, interactive states** — unchanged from
   [docs/verification.md](verification.md), which lists them as not covered.
+- **Whether `workerThreads: false` is enough.** The failure is reproduced and explained, and the config value
+  is Next.js' own default, but no Workers Builds run has yet been observed to go through it end to end. What
+  `NODE_OPTIONS=--use-openssl-ca pnpm run build:worker` does on Linux in the `worker-smoke` workflow is the
+  nearest local proxy for that pipeline.
 - **Version drift.** 1.20.20 / 4.171.0 are today's resolutions. The adapter's `next` peer moves with every
   Next.js security release; re-check `pnpm info @opennextjs/cloudflare peerDependencies` before upgrading.
 
