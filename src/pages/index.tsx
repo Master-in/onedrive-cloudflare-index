@@ -1,5 +1,5 @@
-import { serverSideTranslations } from 'next-i18next/serverSideTranslations'
 import DriveShell from '../components/DriveShell'
+import { serverSideTranslations } from '../utils/i18nServer'
 
 export default DriveShell
 

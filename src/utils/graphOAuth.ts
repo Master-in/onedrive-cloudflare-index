@@ -2,13 +2,16 @@
 import axios from 'axios'
 import apiConfig from '../../config/api.config'
 import siteConfig from '../../config/site.config'
+import { DataPlaneError } from './apiErrors'
 import { storeOdAuthTokens } from './odAuthTokenStore'
 
 export type Tokens = { accessToken: string; accessTokenExpiry: number; refreshToken: string }
 
 export async function requestTokens(grant: Record<string, string>): Promise<Tokens | null> {
   const secret = process.env.MS_CLIENT_SECRET
-  if (!apiConfig.clientId || !secret) throw new Error('OAuth app credentials are not configured.')
+  // Missing app credentials are a deployment state, not a Microsoft fault: report it as setup,
+  // so a route answers 503 instead of blaming Graph for an unconfigured runtime.
+  if (!apiConfig.clientId || !secret) throw new DataPlaneError('setup-incomplete')
   const params = new URLSearchParams({ client_id: apiConfig.clientId, client_secret: secret, ...grant })
   try {
     const { data } = await axios.post(apiConfig.authApi, params, {

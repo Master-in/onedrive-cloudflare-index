@@ -1,0 +1,11 @@
+# Served by the Workers static-assets layer from .open-next/assets/_headers.
+# Next.js fingerprints everything under /_next/static, so it can be cached forever.
+
+/_next/static/*
+  Cache-Control: public, max-age=31536000, immutable
+
+/icons/*
+  Cache-Control: public, max-age=86400
+
+/images/*
+  Cache-Control: public, max-age=86400

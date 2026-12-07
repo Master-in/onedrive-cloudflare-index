@@ -64,6 +64,7 @@ import * as Icons from '@fortawesome/free-brands-svg-icons'
 import type { AppProps } from 'next/app'
 import NextNProgress from 'nextjs-progressbar'
 import { appWithTranslation } from 'next-i18next'
+import { i18nClientConfig } from '../utils/i18nConfig'
 
 // import all brand icons with tree-shaking so all icons can be referenced in the app
 const iconList = Object.keys(Icons)
@@ -129,4 +130,6 @@ function MyApp({ Component, pageProps }: AppProps) {
     </>
   )
 }
-export default appWithTranslation(MyApp)
+// The explicit config carries a no-op backend, which is what stops next-i18next from
+// probing public/locales on disk during SSR (a worker runtime cannot read files).
+export default appWithTranslation(MyApp, i18nClientConfig)

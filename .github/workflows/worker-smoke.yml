@@ -1,0 +1,113 @@
+# Native Workers smoke test.
+#
+# Purpose: prove that the committed configuration (wrangler.jsonc + open-next.config.ts +
+# package.json scripts) produces a Worker that a real Wrangler can serve and that answers
+# the public routes, without any private environment variable, custom proxy, replacement
+# assets layer, repository secret, or production deployment.
+#
+# Read-only by construction: contents: read, no persisted credentials, no repository
+# secrets, no `wrangler deploy` against the Cloudflare API (only --dry-run), no artifacts.
+#
+# A workflow is only trustworthy once it has actually run, so the authoritative result for
+# this file is the GitHub Actions run, not a local machine.
+
+name: worker-smoke
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: worker-smoke-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  smoke:
+    name: build and preview on loopback
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+
+    env:
+      CI: '1'
+      NEXT_TELEMETRY_DISABLED: '1'
+      # Wrangler keeps its config/cache under XDG dirs; pin them inside the workspace so a
+      # clean runner never depends on state outside the checkout.
+      XDG_CONFIG_HOME: ${{ github.workspace }}/.wrangler-xdg/config
+      XDG_CACHE_HOME: ${{ github.workspace }}/.wrangler-xdg/cache
+      XDG_DATA_HOME: ${{ github.workspace }}/.wrangler-xdg/data
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+
+      - name: Set up pnpm
+        uses: pnpm/action-setup@v4
+        with:
+          version: 8.15.9
+
+      - name: Set up Node from .nvmrc
+        uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+          cache: pnpm
+
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+
+      - name: Build the Worker
+        run: pnpm run build:worker
+
+      - name: Dry-run the deploy
+        # Bundles and resolves every binding but performs no API call and uploads nothing.
+        run: pnpm exec wrangler deploy --dry-run --outdir .wrangler-dry-run
+
+      - name: Start the native local preview
+        # `wrangler dev` with this repository's own wrangler.jsonc. No environment overrides
+        # are introduced here: whatever the config serves is what the smoke test sees.
+        run: |
+          set -euo pipefail
+          # nohup + disown so the server outlives this step's shell; the pid is kept for
+          # the teardown step and the smoke script polls until it answers.
+          nohup pnpm exec wrangler dev \
+            --config wrangler.jsonc \
+            --local \
+            --ip 127.0.0.1 \
+            --port 8787 \
+            --show-interactive-dev-session=false \
+            > wrangler-dev.log 2>&1 &
+          echo $! > wrangler-dev.pid
+          disown || true
+
+      - name: Assert the served contract
+        run: node tests/smoke/worker-preview.mjs
+        env:
+          SMOKE_BASE_URL: http://127.0.0.1:8787
+
+      - name: Show the preview log
+        if: always()
+        run: |
+          set -euo pipefail
+          if [ -f wrangler-dev.log ]; then
+            echo '::group::wrangler dev log'
+            cat wrangler-dev.log
+            echo '::endgroup::'
+          fi
+
+      - name: Stop the preview
+        if: always()
+        run: |
+          set -euo pipefail
+          if [ -f wrangler-dev.pid ]; then
+            pid=$(cat wrangler-dev.pid)
+            kill "$pid" 2>/dev/null || true
+            wait "$pid" 2>/dev/null || true
+            rm -f wrangler-dev.pid
+          fi
+          pkill -f 'wrangler dev' 2>/dev/null || true
+          pkill -f 'workerd' 2>/dev/null || true

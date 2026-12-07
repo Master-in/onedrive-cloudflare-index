@@ -6,8 +6,8 @@
  * Run: node --test tests/preview-client-boundary.test.mjs
  */
 import { registerHooks } from 'node:module'
-import { readFileSync } from 'node:fs'
-import { fileURLToPath } from 'node:url'
+import { readdirSync, readFileSync } from 'node:fs'
+import { fileURLToPath, pathToFileURL } from 'node:url'
 import test from 'node:test'
 import assert from 'node:assert/strict'
 
@@ -52,6 +52,24 @@ const STUBS = {
   'react-syntax-highlighter/dist/cjs/styles/hljs': 'export default {}',
 }
 
+// pnpm keeps plyr nested under plyr-react, so a bare 'plyr' specifier does not resolve
+// from this project root. Find the nested copy so the sanity check still evaluates
+// the real module instead of failing with ERR_MODULE_NOT_FOUND for the wrong reason.
+function plyrEntry() {
+  const pnpmDir = new URL('../node_modules/.pnpm/', import.meta.url)
+  for (const dirent of readdirSync(pnpmDir, { withFileTypes: true })) {
+    if (!dirent.isDirectory() || !dirent.name.startsWith('plyr@')) continue
+    const candidate = fileURLToPath(
+      new URL(`../node_modules/.pnpm/${dirent.name}/node_modules/plyr/dist/plyr.js`, import.meta.url)
+    )
+    try {
+      readFileSync(candidate)
+      return candidate
+    } catch {}
+  }
+  return null
+}
+
 registerHooks({
   resolve(id, ctx, next) {
     const pkg = id.startsWith('@') ? id.split('/').slice(0, 2).join('/') : id.split('/')[0]
@@ -59,6 +77,10 @@ registerHooks({
     // Node ESM cannot resolve the package's directory-style subpath; point it at the index.
     if (id === 'react-syntax-highlighter/dist/cjs/styles/hljs') id += '/index.js'
     if (STUBS[id]) return stub(STUBS[id])
+    if (id === 'plyr') {
+      const entry = plyrEntry()
+      if (entry) return { url: pathToFileURL(entry).href, shortCircuit: true }
+    }
     if (id.endsWith('/site.config')) return stub('export default globalThis.__siteConfig')
     if (id.endsWith('/api.config')) return stub('export default globalThis.__apiConfig')
     if (id.endsWith('.css')) return stub('export default new Proxy({},{get:(_,k)=>String(k)})')

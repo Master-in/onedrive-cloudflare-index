@@ -1,0 +1,3 @@
+# Copy to .dev.vars (git-ignored) for `next dev` with Cloudflare bindings.
+# NEXTJS_ENV selects which .env.<name> file loads; it defaults to "production".
+NEXTJS_ENV=development

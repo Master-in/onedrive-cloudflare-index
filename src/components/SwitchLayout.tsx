@@ -1,4 +1,3 @@
-import { useEffect, useState } from 'react'
 import type { IconProp } from '@fortawesome/fontawesome-svg-core'
 import { FontAwesomeIcon } from '@fortawesome/react-fontawesome'
 import { useTranslation } from 'next-i18next'
@@ -12,9 +11,9 @@ export const layouts: Array<{ id: number; name: 'Grid' | 'List'; icon: IconProp 
 
 export default function SwitchLayout() {
   const [preferred, setPreferred] = useLocalStorage('preferredLayout', layouts[0])
-  const [mounted, setMounted] = useState(false)
-  useEffect(() => setMounted(true), [])
-  const selected = mounted ? preferred?.name : layouts[0].name
+  // useLocalStorage renders the server snapshot first and re-reads localStorage once
+  // hydrated, so the pressed state is correct without a mounted flag or an effect.
+  const selected = preferred?.name ?? layouts[0].name
   const { t } = useTranslation()
 
   return (

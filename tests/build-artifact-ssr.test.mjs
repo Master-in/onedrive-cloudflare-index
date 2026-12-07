@@ -30,9 +30,17 @@ test('the built index page module loads under Node', { skip }, () => {
   }, 'requiring .next/server/pages/index.js must not evaluate browser-only code')
 })
 
-test('the index server page never references plyr', { skip }, () => {
+test('the index server page only references plyr through a lazy import thunk', { skip }, () => {
+  // Webpack may inline the async loader map (a.exports = import("plyr-react")) into the page
+  // module. That is not evaluated during page-data collection; only a synchronous require is.
   const text = readFileSync(serverPage('index.js'), 'utf8')
-  assert.doesNotMatch(text, /plyr/, 'the index server page must not pull in plyr')
+  assert.doesNotMatch(text, /require\("plyr(?:-react)?"\)/, 'plyr must never be required synchronously')
+  const withoutDynamicImports = text.replace(/import\("(?:[^"\\]|\\.)*"\)/g, 'import()')
+  assert.doesNotMatch(
+    withoutDynamicImports,
+    /plyr/,
+    'every plyr reference must sit inside a dynamic import()'
+  )
 })
 
 test('no built server page statically requires plyr', { skip }, () => {
@@ -55,6 +63,7 @@ test('the video preview stays behind a dynamic ssr:false boundary', { skip }, ()
   for (const text of wired) {
     const at = text.indexOf('./previews/VideoPreview')
     const window = text.slice(at, at + 300)
-    assert.match(window, /ssr: false/, 'the VideoPreview dynamic() call must keep ssr:false in the build')
+    // The build is minified, so ssr: false is emitted as ssr:!1.
+    assert.match(window, /ssr:\s*(?:false|!1)/, 'the VideoPreview dynamic() call must keep ssr:false in the build')
   }
 })

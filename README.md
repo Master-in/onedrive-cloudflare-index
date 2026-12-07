@@ -34,6 +34,10 @@ Showcase, share, preview, and download files inside *your* OneDrive with onedriv
 > longer shipped to the browser; the old `obfuscatedClientSecret` in `config/api.config.js` is gone.
 > See [docs/backend-compatibility.md](docs/backend-compatibility.md) for what changed against Microsoft
 > Graph and why.
+>
+> **Deploying to Cloudflare Workers?** Read [docs/cloudflare-workers.md](docs/cloudflare-workers.md) first:
+> the Worker config, the OpenNext adapter and wrangler are checked in, and the Workers artifact now builds and
+> packages locally, but nothing has been deployed to Cloudflare.
 
 ## Discussion
 
@@ -137,7 +141,8 @@ Documentation is hosted at [ovi.swo.moe](https://ovi.swo.moe/).
 - [I got a problem during deployment ...](https://ovi.swo.moe/docs/faqs/error-on-deployment)
 - In-repo notes for this fork:
   - [docs/backend-compatibility.md](docs/backend-compatibility.md) — Graph v1.0 / OAuth behaviour, what changed from the upstream baseline, and how each claim is checked offline.
-  - [docs/verification.md](docs/verification.md) — the exact commands that were run (build, lint, typecheck, six test suites), what passed, and which items still need a real tenant, a real Redis, or a real browser.
+  - [docs/verification.md](docs/verification.md) — the exact commands that were run in an earlier pass (build, lint, typecheck, seven test suites), what passed, and which items still need a real tenant, a real Redis, or a real browser. Predates the Next.js 16 migration; the current numbers are in docs/cloudflare-workers.md.
+  - [docs/cloudflare-workers.md](docs/cloudflare-workers.md) — deploying this fork to Cloudflare Workers with the OpenNext adapter: the checked-in `wrangler.jsonc` / `open-next.config.ts` / `public/_headers`, the dashboard build settings, how the environment variables split between build and runtime, what was verified locally, and what still needs a real Cloudflare account.
 - I didn't find a solution / My problem is unique? [Find help in discussion forum](https://github.com/spencerwooo/onedrive-vercel-index/discussions).
 
 ## Server-*less* (free)?

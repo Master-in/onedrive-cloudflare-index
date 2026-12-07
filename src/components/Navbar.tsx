@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react'
+import { useRef, useState, useSyncExternalStore } from 'react'
 import { Dialog, Menu } from '@headlessui/react'
 import { FontAwesomeIcon } from '@fortawesome/react-fontawesome'
 import type { IconName } from '@fortawesome/fontawesome-svg-core'
@@ -16,11 +16,33 @@ import ShellDialog from './ShellDialog'
 import SwitchLang from './SwitchLang'
 import useDeviceOS from '../utils/useDeviceOS'
 
+// localStorage is the external store here. Reading it as a snapshot instead of copying
+// it into state from an effect keeps the first client render correct and avoids a
+// cascading render on every navigation.
+const hasProtectedToken = () => {
+  try {
+    return siteConfig.protectedRoutes.some(r => localStorage.getItem(r) !== null)
+  } catch {
+    return false
+  }
+}
+
+const subscribeToTokenStorage = (onChange: () => void) => {
+  window.addEventListener('storage', onChange)
+  window.addEventListener('local-storage', onChange)
+  return () => {
+    window.removeEventListener('storage', onChange)
+    window.removeEventListener('local-storage', onChange)
+  }
+}
+
+const noProtectedTokenOnServer = () => false
+
 export default function Navbar() {
   const router = useRouter()
   const os = useDeviceOS()
   const { t } = useTranslation()
-  const [tokenPresent, setTokenPresent] = useState(false)
+  const tokenPresent = useSyncExternalStore(subscribeToTokenStorage, hasProtectedToken, noProtectedTokenOnServer)
   const [dialog, setDialog] = useState<'search' | 'logout' | null>(null)
   const cancelRef = useRef<HTMLButtonElement>(null)
 
@@ -28,10 +50,6 @@ export default function Navbar() {
     e.preventDefault()
     if (!dialog) setDialog('search')
   }, [dialog])
-
-  useEffect(() => {
-    setTokenPresent(siteConfig.protectedRoutes.some(r => localStorage.getItem(r) !== null))
-  }, [router.asPath])
 
   const clearTokens = () => {
     siteConfig.protectedRoutes.forEach(r => localStorage.removeItem(r))

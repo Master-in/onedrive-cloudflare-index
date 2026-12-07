@@ -25,13 +25,25 @@ yarn-debug.log*
 yarn-error.log*
 
 # local env files
+.env
 .env.local
 .env.development.local
 .env.test.local
 .env.production.local
+.env.*
+.dev.vars.*
+!.env.example
+!.env.*.example
+!.dev.vars.example
 
 # vercel
 .vercel
+
+# cloudflare workers / opennext
+/.open-next/
+/.wrangler/
+.dev.vars
+cloudflare-env.d.ts
 
 # redis dump
 dump.rdb
@@ -71,3 +83,10 @@ Temporary Items
 
 # Built Visual Studio Code Extensions
 *.vsix
+
+# local verification artifacts (never commit)
+/.dsh-*
+/.frozen-check/
+/.npm-cache/
+/.npm-cache-*/
+/tsconfig.tsbuildinfo

@@ -1,0 +1,44 @@
+{
+  "$schema": "./node_modules/wrangler/config-schema.json",
+
+  // The Worker name is also the deploy target and must match WORKER_SELF_REFERENCE below.
+  // Rename it only if you are deploying alongside another Worker of the same name.
+  "name": "onedrive-vercel-index",
+
+  // Written by `opennextjs-cloudflare build`; never a hand-written entrypoint.
+  "main": ".open-next/worker.js",
+
+  "upload_source_maps": true,
+
+  // Keep this close to the day you deploy. Workers picks up runtime behaviour from this date,
+  // and the OpenNext adapter requires it to be 2024-09-23 or later.
+  "compatibility_date": "2026-12-07",
+
+  // nodejs_compat: the app imports ioredis (node:net), next-i18next reads locale JSON from disk,
+  // and Next.js itself expects Node APIs. Without it the Worker fails at startup.
+  // global_fetch_strictly_public: every outbound call targets a public host (login.microsoftonline.com,
+  // graph.microsoft.com), so private-address fetches can be refused outright.
+  "compatibility_flags": ["nodejs_compat", "global_fetch_strictly_public"],
+
+  "assets": {
+    "directory": ".open-next/assets",
+    "binding": "ASSETS"
+  },
+
+  "services": [
+    {
+      // Lets the Worker call itself for on-demand revalidation and ISR re-renders.
+      // `service` must equal the "name" above.
+      "binding": "WORKER_SELF_REFERENCE",
+      "service": "onedrive-vercel-index"
+    }
+  ],
+
+  "observability": {
+    "enabled": true
+  }
+
+  // Optional: only add this if you enable Next.js image optimisation through Cloudflare Images.
+  // It incurs Cloudflare Images usage; see docs/cloudflare-workers.md before turning it on.
+  // "images": { "binding": "IMAGES" }
+}
