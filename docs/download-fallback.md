@@ -1,10 +1,11 @@
 # Download fallback — acceptance record
 
-Scope: the change that makes `/api/raw` and the legacy `/api?raw=true` branch resolve a
-missing `@microsoft.graph.downloadUrl` through `GET <item>/content` instead of answering
-404 for a file that exists. This page records what was verified on this host, how, and what
-was not. At the time of this review the change was uncommitted, undeployed, and had not been
-run against a Microsoft tenant.
+Scope: the change that makes `/api/raw` resolve a missing `@microsoft.graph.downloadUrl`
+through `GET <item>/content` instead of answering 404 for a file that exists. The legacy
+`/api?raw=true` branch that once shared this resolution has since been deleted, so `/api/raw`
+is the only download entry point; nothing below describes that branch as live. This page
+records what was verified on this host, how, and what was not. At the time of this review the
+change was uncommitted, undeployed, and had not been run against a Microsoft tenant.
 
 Tree under test: working tree on top of `bf4876d8f95a9a34b78aef9968cdd22cf658f473`.
 Node v24.20.0, pnpm 8.15.9, Next.js 16.5.0.
@@ -15,8 +16,7 @@ Node v24.20.0, pnpm 8.15.9, Next.js 16.5.0.
 | --- | --- |
 | `src/utils/graphDownload.ts` | single resolution point: trust the metadata URL when usable, otherwise ask `/content` |
 | `src/pages/api/raw.ts` | modern download entry point; keeps the < 4 MiB proxy branch |
-| `src/pages/api/index.ts` | legacy `?raw=true` branch, now inside the handler's `try`/`catch` |
-| `src/utils/apiErrors.ts` | `DataPlaneError` plus the status mapping used by both entries |
+| `src/utils/apiErrors.ts` | `DataPlaneError` plus the status mapping used by the download entry |
 
 Three properties were read in the code and then asserted. They are stated narrowly, because
 each has a boundary:
@@ -75,7 +75,7 @@ because the runner spawns children, which this sandbox denies.
 | Suite | Assertions |
 | --- | --- |
 | api-errors | 7 |
-| backend-compatibility | 12 |
+| backend-compatibility | 11 |
 | build-artifact-ssr | 5 — all skipped: needs a completed build |
 | directory-error-state | 9 |
 | directory-fetch-to-render | 7 |
@@ -90,7 +90,7 @@ because the runner spawns children, which this sandbox denies.
 | **raw-download-fallback** | **16** |
 | worker-deploy-config | 7 |
 | worker-runtime-boundary | 8 |
-| **total** | **111 tests: 106 pass, 0 fail, 5 skipped** |
+| **total** | **113 tests: 108 pass, 0 fail, 5 skipped** |
 
 The 5 skips are the build-artifact suite, which needs a completed local build to inspect.
 They are counted as skipped, never as passing.

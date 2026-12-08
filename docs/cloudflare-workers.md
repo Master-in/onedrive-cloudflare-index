@@ -13,7 +13,7 @@ What is verified and what is not is separated below, because the two are easy to
 | --- | --- | --- |
 | Verified in the real pipeline | Workers Builds runs this repository's own build command and produces a complete artifact: compile, `Worker saved in .open-next/worker.js`, `Success! Uploaded 314 files`, `Total Upload: 12732.14 KiB` | the pipeline's build log, quoted under [Package size](#package-size) |
 | Verified in the real pipeline | The deploy step **fails**: the Cloudflare API rejected the version with `10143` on the stale self-reference binding | same log; cause and fix under [Worker name](#worker-name-and-matching-it-to-the-dashboard-project) |
-| Verified, full — no build involved | The 16 files under `tests/` run 111 assertions: 106 pass, 0 fail, 5 skip (the build-artifact suite, which needs a build); `src/components/fileBrowserLinks.test.cjs` passes 4 of 4 separately; `tsc --noEmit` exit 0; `eslint .` exit 0 with 0 errors and 1 standing warning | commands and exit codes in [Current local checks](#current-local-checks) |
+| Verified, full — no build involved | The 16 files under `tests/` run 113 assertions: 108 pass, 0 fail, 5 skip (the build-artifact suite, which needs a build); `src/components/fileBrowserLinks.test.cjs` passes 4 of 4 separately; `tsc --noEmit` exit 0; `eslint .` exit 0 with 0 errors and 1 standing warning | commands and exit codes in [Current local checks](#current-local-checks) |
 | Verified, historical only — the local `next build` | `next build --webpack` exited 0 with 13 pages here, but **that run used `workerThreads: true`**, the config that broke Workers Builds | superseded by the pipeline run above; see [Current local checks](#current-local-checks) |
 | Verified, with local scaffolding | `opennextjs-cloudflare build` produces `.open-next/worker.js` + `.open-next/assets` (317 files), server functions bundled | build log, see [How the build ran here](#how-the-build-ran-here) — on Windows this needed temporary, uncommitted scaffolding |
 | Verified, historical reading — the dry-run | `wrangler deploy --dry-run` read the real `wrangler.jsonc`, resolved both bindings, and reported the upload size — that run **predates the rename** and prints the old name | dry-run log, see [Package size](#package-size) |
@@ -36,7 +36,7 @@ previous pass (7 suites, 42 assertions) and no longer describes this tree.
 | --- | --- |
 | `pnpm exec tsc --noEmit` | **exit 0**, no diagnostics |
 | `eslint .` — the command `pnpm run lint` runs | **exit 0, 0 errors, 1 warning** — `import/no-anonymous-default-export` in `eslint.config.mjs`. Run here as `node node_modules/eslint/bin/eslint.js .` because this sandbox denies the child-process spawn `pnpm` needs; same CLI, same arguments, same working directory |
-| 16 files under `tests/`, `node <file>` one at a time | **111 assertions: 106 pass, 0 fail, 5 skipped** — 7 api-errors, 12 backend-compatibility, 5 *skipped* build-artifact-ssr, 9 directory-error-state, 7 directory-fetch-to-render, 6 frontend-render, 6 graph-download-transport, 4 hooks-hydration, 6 i18n-locales, 1 navbar-hydration, 8 next-config-worker-threads, 5 oauth-setup, 4 preview-client-boundary, 16 raw-download-fallback, 7 worker-deploy-config, 8 worker-runtime-boundary. The five skips are `build-artifact-ssr`, which needs a completed local build to inspect and therefore cannot assert anything on a host that cannot build; they skip rather than pass silently |
+| 16 files under `tests/`, `node <file>` one at a time | **113 assertions: 108 pass, 0 fail, 5 skipped** — 7 api-errors, 11 backend-compatibility, 5 *skipped* build-artifact-ssr, 9 directory-error-state, 7 directory-fetch-to-render, 6 frontend-render, 6 graph-download-transport, 4 hooks-hydration, 6 i18n-locales, 1 navbar-hydration, 8 next-config-worker-threads, 5 oauth-setup, 4 preview-client-boundary, 16 raw-download-fallback, 7 worker-deploy-config, 8 worker-runtime-boundary. The five skips are `build-artifact-ssr`, which needs a completed local build to inspect and therefore cannot assert anything on a host that cannot build; they skip rather than pass silently |
 | `node src/components/fileBrowserLinks.test.cjs` | **4 assertions, 4 pass, 0 fail** — listed separately: it lives in `src/`, not in `tests/`, so it is not counted in that total |
 
 The build rows are deliberately absent. `next build` needs to fork a child process for its TypeScript
@@ -50,7 +50,7 @@ Two caveats about how the numbers above were obtained, because both are easy to 
 - The test files must be run **one at a time** here. `node --test tests/` fails with `Error: spawn EPERM`
   from the runner's own child-process spawn — a restriction of this development sandbox, not a failing
   assertion. On an ordinary machine `node --test tests/` runs the same files.
-- Everything that needs no build — the 106 assertions that can run here, `tsc`, `eslint`, and the workflow's
+- Everything that needs no build — the 108 assertions that can run here, `tsc`, `eslint`, and the workflow's
   YAML — was re-run after every source change described on this page.
 - The lint row is unaffected by the local scratch tree now. `eslint.config.mjs` ignores the root-level
   verification artifacts (`.dsh-*`, `.dsh-*/**`, `.frozen-check/**`, `.npm-cache/**`, `.npm-cache-tmp/**`)
@@ -62,7 +62,7 @@ Why the counts differ from the older record: the page count fell because no rout
 this fork (i18n plus per-request Graph calls), and `tests/` grew from 7 files to 16 — the two newest,
 `tests/worker-deploy-config.test.mjs` and `tests/raw-download-fallback.test.mjs`, guard the Worker name pairing
 described below and the download-URL fallback recorded in [download-fallback.md](download-fallback.md). Every
-number above was counted from the individual files' own output — 111 assertions inside `tests/` (106 of them able
+number above was counted from the individual files' own output — 113 assertions inside `tests/` (108 of them able
 to run here), plus 4 in `src/components/fileBrowserLinks.test.cjs`, which earlier records folded into a single
 total. That is why they are stated separately instead of one round aggregate; no file in this repository sums to
 the "65" that appeared in review notes, and none of them should be quoted as a total without re-running.

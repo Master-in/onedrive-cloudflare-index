@@ -2,7 +2,7 @@
 
 > **Historical.** This record was made before the Next.js 16.5.0 migration and does not describe the current
 > tree: the build here produced 18/18 static pages and 7 test suites / 42 assertions, while the current tree
-> has 13 routes, 74 assertions across the 12 files under `tests/`, and 4 more in
+> has 13 routes, 113 assertions across the 16 files under `tests/`, and 4 more in
 > `src/components/fileBrowserLinks.test.cjs` (see
 > [cloudflare-workers.md](cloudflare-workers.md#current-local-checks)). Keep it for the reasoning and the
 > listed gaps, not for the numbers.

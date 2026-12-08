@@ -74,11 +74,14 @@ Graph normally returns `@microsoft.graph.downloadUrl` in driveItem metadata, and
 documents the same URL behind a `302 Found` `Location`. It also documents that the
 preauthenticated URL needs no `Authorization` header and expires within minutes. A
 reported item — a 2.16 GB Chinese/ó-titled `video/mp4` — returned complete, correct
-metadata with no download link, so both entry points answered 404 for a file that exists.
+metadata with no download link, so both entry points that existed at the time answered 404
+for a file that exists.
 
-`src/utils/graphDownload.ts` is the resolution point for `/api/raw`, which is now the only
-download entry point. `/api` answers listing and item metadata and no longer redirects, so a
-bookmark such as `/api/?path=…&raw=true` returns that item's metadata instead of a download.
+`src/utils/graphDownload.ts` is the resolution point for `/api/raw`, the only download entry
+point. The legacy `/api?raw=true` branch has been deleted, not merely disabled, and `/api`
+answers listing and item metadata with no redirect path left in it: a bookmark such as
+`/api/?path=…&raw=true` is no longer a download link, because `raw` is an unknown parameter
+that no handler reads.
 
 `/api/raw` selects the property explicitly (`$select: 'id,size,@microsoft.graph.downloadUrl'`),
 so an absent value is not a missed projection: the drive answered without it. The `/api`
@@ -122,8 +125,8 @@ The single entry point is not a new code path for the browser: every preview and
 link already used `/api/raw` (`getRawLink` in `src/components/fileBrowserLinks.js` builds
 `/api/raw/?path=…`), and the one caller that still built the old URL — relative images inside
 a rendered markdown file — now uses the same helper, appending the hashed `odpt` token when
-the containing route is protected. What was removed is the URI, not the behaviour: `/api`
-keeps its `{file}` / `{folder,next?}` contract and `raw=true` is ignored, and `/api/raw` keeps
+the containing route is protected. `/api` keeps its `{file}` / `{folder,next?}` contract and
+has no `raw` parameter to honour any more, while `/api/raw` keeps
 the mapping 401/403 → `403 authorization-required`, a Graph 404 → `404 not-found`, and the
 rest → 502 `upstream-unavailable`.
 
@@ -133,8 +136,8 @@ The fallback suite replaces `fetch` with a double that records the URL, `redirec
 case when the property is present; an empty, whitespace, `null` and `undefined` value; a
 2.16 GB item; unicode/ó/`#`/space paths; a protected path with no password (zero Graph
 requests); the small-file proxy; folders; six classes of bad `Location`; 200/204/206/429/5xx;
-401/403; network and non-HTTPS faults; and `/api/?path=…&raw=true` answering metadata rather
-than redirecting. One test asserts an `AbortError`
+401/403; network and non-HTTPS faults; and the retired `/api/?path=…&raw=true` query
+answering metadata rather than redirecting. One test asserts an `AbortError`
 as an upstream fault. That last test proves the error mapping, not the 10 s expiry: the
 abort is injected, so the timeout duration itself remains unmeasured.
 
