@@ -112,40 +112,34 @@ afterEach(() => { globalThis.fetch = realFetch; fetchCalls = [] })
 
 const PREAUTH = 'https://download.invalid/preauth/token?tempauth=x'
 
-test('both entry points resolve a missing downloadUrl through the /content redirect', async () => {
-  for (const route of [raw, index]) {
-    calls = []; replies = []; fetchCalls = []
-    const { response, state } = contentResponse(302, PREAUTH)
-    installFetch(response)
-    replies.push({ id: 'f', size: 2157376526, file: { mimeType: 'video/mp4' } })
+test('a missing downloadUrl is resolved through the /content redirect', async () => {
+  const { response, state } = contentResponse(302, PREAUTH)
+  installFetch(response)
+  replies.push({ id: 'f', size: 2157376526, file: { mimeType: 'video/mp4' } })
 
-    const res = await call(route, route === raw ? { path: '/movie.mp4' } : { path: '/movie.mp4', raw: 'true' })
+  const res = await call(raw, { path: '/movie.mp4' })
 
-    assert.equal(res.code, 307)
-    assert.equal(res.location, PREAUTH)
-    assert.equal(res.headers['cache-control'], 'private, no-store')
-    assert.equal(calls.length, 1, 'the metadata call is still the only Graph request')
-    assert.equal(fetchCalls.length, 1)
-    assert.equal(fetchCalls[0].url, 'https://graph.invalid/v1.0/me/drive/root:/Shared%20root/movie.mp4:/content',
-    'the content endpoint keeps the path-addressing colon')
-    assert.equal(fetchCalls[0].init.redirect, 'manual', 'a Workers/Node redirect must never be followed')
-    assert.equal(fetchCalls[0].init.headers.Authorization, 'Bearer test-access')
-    assert.equal(state.cancelled, 1, 'the unused response body is released')
-    assert.ok(!JSON.stringify(res.body ?? {}).includes('download.invalid'), 'no URL leaks into a JSON body')
-  }
+  assert.equal(res.code, 307)
+  assert.equal(res.location, PREAUTH)
+  assert.equal(res.headers['cache-control'], 'private, no-store')
+  assert.equal(calls.length, 1, 'the metadata call is still the only Graph request')
+  assert.equal(fetchCalls.length, 1)
+  assert.equal(fetchCalls[0].url, 'https://graph.invalid/v1.0/me/drive/root:/Shared%20root/movie.mp4:/content',
+  'the content endpoint keeps the path-addressing colon')
+  assert.equal(fetchCalls[0].init.redirect, 'manual', 'a Workers/Node redirect must never be followed')
+  assert.equal(fetchCalls[0].init.headers.Authorization, 'Bearer test-access')
+  assert.equal(state.cancelled, 1, 'the unused response body is released')
+  assert.ok(!JSON.stringify(res.body ?? {}).includes('download.invalid'), 'no URL leaks into a JSON body')
 })
 
 test('a present downloadUrl still costs exactly one Graph call and no content request', async () => {
-  for (const route of [raw, index]) {
-    calls = []; replies = []; fetchCalls = []
-    installFetch(() => { throw new Error('content must not be requested') })
-    replies.push({ id: 'f', '@microsoft.graph.downloadUrl': 'https://download.invalid/direct' })
-    const res = await call(route, route === raw ? { path: '/a.txt' } : { path: '/a.txt', raw: 'true' })
-    assert.equal(res.code, 307)
-    assert.equal(res.location, 'https://download.invalid/direct')
-    assert.equal(calls.length, 1)
-    assert.equal(fetchCalls.length, 0)
-  }
+  installFetch(() => { throw new Error('content must not be requested') })
+  replies.push({ id: 'f', '@microsoft.graph.downloadUrl': 'https://download.invalid/direct' })
+  const res = await call(raw, { path: '/a.txt' })
+  assert.equal(res.code, 307)
+  assert.equal(res.location, 'https://download.invalid/direct')
+  assert.equal(calls.length, 1)
+  assert.equal(fetchCalls.length, 0)
 })
 
 test('a 2.16 GB item is never downloaded: the body is cancelled and only Location is read', async () => {
@@ -178,11 +172,9 @@ test('unicode, ó, # and spaces keep their own path segments before /content', a
 
 test('a protected path without a password answers 401 before any Graph or content request', async () => {
   installFetch(() => { throw new Error('unreachable') })
-  for (const route of [raw, index]) {
-    const res = await call(route, route === raw ? { path: '/private/a.bin' } : { path: '/private/a.bin', raw: 'true' })
-    assert.equal(res.code, 401)
-    assert.equal(res.headers['cache-control'], 'private, no-store')
-  }
+  const res = await call(raw, { path: '/private/a.bin' })
+  assert.equal(res.code, 401)
+  assert.equal(res.headers['cache-control'], 'private, no-store')
   assert.equal(calls.length, 0)
   assert.equal(fetchCalls.length, 0)
 })
@@ -283,39 +275,33 @@ test('an expired grant on /content answers 403, never a 404 or a redirect', asyn
   }
 })
 
-test('an empty or null downloadUrl still falls back on both entry points', async () => {
+test('an empty or null downloadUrl still falls back', async () => {
   for (const provided of ['', '   ', null, undefined]) {
-    for (const route of [raw, index]) {
-      calls = []; replies = []; fetchCalls = []
-      const { response } = contentResponse(302, PREAUTH)
-      installFetch(response)
-      replies.push({ id: 'f', '@microsoft.graph.downloadUrl': provided })
-      const res = await call(route, route === raw ? { path: '/a.bin' } : { path: '/a.bin', raw: 'true' })
-      assert.equal(res.code, 307, 'provided=' + JSON.stringify(provided))
-      assert.equal(res.location, PREAUTH)
-      assert.equal(calls.length, 1)
-      assert.equal(fetchCalls.length, 1, 'an unusable value must not be redirected to')
-    }
+    calls = []; replies = []; fetchCalls = []
+    const { response } = contentResponse(302, PREAUTH)
+    installFetch(response)
+    replies.push({ id: 'f', '@microsoft.graph.downloadUrl': provided })
+    const res = await call(raw, { path: '/a.bin' })
+    assert.equal(res.code, 307, 'provided=' + JSON.stringify(provided))
+    assert.equal(res.location, PREAUTH)
+    assert.equal(calls.length, 1)
+    assert.equal(fetchCalls.length, 1, 'an unusable value must not be redirected to')
   }
 })
 
-test('the legacy raw branch maps Graph failures instead of a blanket 502', async () => {
-  const cases = [
-    { status: 403, code: 403, body: 'authorization-required' },
-    { status: 401, code: 403, body: 'authorization-required' },
-    { status: 500, code: 502, body: 'upstream-unavailable' },
-    { status: 429, code: 502, body: 'upstream-unavailable' },
-  ]
-  for (const c of cases) {
-    calls = []; replies = []; fetchCalls = []
-    installFetch(() => { throw new Error('no content request expected') })
-    replies.push(Object.assign(new Error('graph error'), { response: { status: c.status } }))
-    const res = await call(index, { path: '/a.bin', raw: 'true' })
-    assert.equal(res.code, c.code, 'status ' + c.status)
-    assert.equal(res.body.code, c.body, 'status ' + c.status)
-    assert.equal(res.headers['cache-control'], 'private, no-store')
-    assert.equal(fetchCalls.length, 0)
-  }
+test('the retired /api?raw=true query is no longer a download link', async () => {
+  // /api answers listing and metadata only. A raw=true query is now an unknown parameter:
+  // the handler must not redirect, must not resolve /content, and must not reach the
+  // download host, so a bookmark from the old entry point degrades to file metadata.
+  replies.push({ id: 'f', '@microsoft.graph.downloadUrl': 'https://download.invalid/direct' })
+  installFetch(() => { throw new Error('the listing route must never ask for /content') })
+  const res = await call(index, { path: '/a.bin', raw: 'true' })
+  assert.equal(res.code, 200, 'file metadata is returned instead of a redirect')
+  assert.equal(res.location, undefined, 'nothing may be redirected to the metadata URL')
+  assert.equal(res.body.file.id, 'f')
+  assert.equal(res.headers['cache-control'], config.cacheControlHeader)
+  assert.equal(calls.length, 1)
+  assert.equal(fetchCalls.length, 0)
 })
 
 test('an AbortError is classified as an upstream fault (classification, not the 10 s expiry)', async () => {

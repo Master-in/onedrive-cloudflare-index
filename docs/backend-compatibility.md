@@ -7,7 +7,7 @@
 | Application response | Microsoft contract | Offline behavior checked |
 | --- | --- | --- |
 | `GET /api` → `{file}` or `{folder,next?}` | [Get driveItem](https://learn.microsoft.com/en-us/graph/api/driveitem-get?view=graph-rest-1.0), [list children](https://learn.microsoft.com/en-us/graph/api/driveitem-list-children?view=graph-rest-1.0), [path addressing](https://learn.microsoft.com/en-us/graph/onedrive-addressing-driveitems) | Encode individual path segments, retain slashes and Graph's colons, use documented `$select/$top/$orderby`. Root and continuation: **1 instead of 2 Graph calls**. Nested first page: 1 for a file, 2 for a folder (type not known yet). |
-| `GET /api/raw`, alias `/api/name/…`, legacy `/api?raw=true` | [Download file content](https://learn.microsoft.com/en-us/graph/api/driveitem-get-content?view=graph-rest-1.0) | Keep redirect to a short-lived preauthenticated URL; optional raw proxy for files strictly below 4 MiB. Proxy forwards representation headers, not origin CDN/cache directives. Treat redirect URLs as credentials; never log them. |
+| `GET /api/raw`, alias `/api/name/…` | [Download file content](https://learn.microsoft.com/en-us/graph/api/driveitem-get-content?view=graph-rest-1.0) | Keep redirect to a short-lived preauthenticated URL; optional raw proxy for files strictly below 4 MiB. Proxy forwards representation headers, not origin CDN/cache directives. Treat redirect URLs as credentials; never log them. |
 | `GET /api/thumbnail` → redirect | [List thumbnails](https://learn.microsoft.com/en-us/graph/api/driveitem-list-thumbnails?view=graph-rest-1.0) | small/medium/large; missing rendition is a handled response, not a thrown exception. |
 | `GET /api/search?q=…` → array, `GET /api/item?id=…` → metadata | [Search driveItems](https://learn.microsoft.com/en-us/graph/api/driveitem-search?view=graph-rest-1.0), [itemReference.path](https://learn.microsoft.com/en-us/graph/api/resources/itemreference?view=graph-rest-1.0), [JSON batching](https://learn.microsoft.com/en-us/graph/json-batching) | Only return in-root paths. Search never returns protected hits; individual item lookup enforces the path password. When business search omits parent paths, resolve up to 20 per batch; 21 missing paths take 1 search + 2 batch requests, not 1 search + 21 item requests. Unresolved hits are not disclosed. Search remains a single page, not an exhaustive drive scan. |
 
@@ -28,7 +28,7 @@
 | Search rows missing `parentReference.path` | frontend issued **1 `/api/item` request per row** | resolved in **`$batch` groups of 20** (21 rows → 1 search + 2 batch calls) | test asserts 3 calls total |
 | Protected paths | `no-cache` (still shared-cacheable) | `private, no-store`, password file only fetched when a token is present | denial test asserts 0 content calls |
 | Client-supplied secret | AES-“obfuscated” `clientSecret` in `config/api.config.js`, shipped to the browser | removed; `MS_CLIENT_SECRET` server-only | config diff |
-| Download link missing from metadata | 404 `No download url found.` on both `/api/raw` and `/api?raw=true` | `GET <item>/content` for a 302 `Location`; still one Graph call when the property is present | fallback suite: 16 tests |
+| Download link missing from metadata | 404 `No download url found.` from `/api/raw` | `GET <item>/content` for a 302 `Location`; still one Graph call when the property is present | fallback suite: 16 tests |
 
 Kept deliberately: the `/api`, `/api/raw`, `/api/thumbnail`, `/api/search`, `/api/item` response shapes and the `/api/name/[name]` alias; the redirect (not proxy) default for downloads; the `od-protected-token` header plus the legacy `odpt` query parameter, because `f-16 ≤ 4 MiB` previews such as `VideoPreview`/`ImagePreview` load `/api/raw` as a subresource and cannot set a header.
 
@@ -38,7 +38,7 @@ Not verified here, and still needing a tenant: consent with the configured accou
 With Node 24, no installed application dependencies, Redis account, credentials or network are required for these commands:
 
 ```sh
-node tests/backend-compatibility.test.mjs   # backend handlers: 12 tests
+node tests/backend-compatibility.test.mjs   # backend handlers: 11 tests
 node tests/oauth-setup.test.mjs             # wizard helpers against the same handler: 5 tests
 node tests/worker-runtime-boundary.test.mjs # isolate lifecycle: import, env, per-request sockets: 8 tests
 node tests/raw-download-fallback.test.mjs   # download URL fallback, endpoint contract and failure mapping: 16 tests
@@ -76,12 +76,14 @@ preauthenticated URL needs no `Authorization` header and expires within minutes.
 reported item — a 2.16 GB Chinese/ó-titled `video/mp4` — returned complete, correct
 metadata with no download link, so both entry points answered 404 for a file that exists.
 
-`src/utils/graphDownload.ts` is now the single resolution point for both `/api/raw` and
-the legacy `/api?raw=true` branch:
+`src/utils/graphDownload.ts` is the resolution point for `/api/raw`, which is now the only
+download entry point. `/api` answers listing and item metadata and no longer redirects, so a
+bookmark such as `/api/?path=…&raw=true` returns that item's metadata instead of a download.
 
-Both entry points still select the property explicitly (`$select: 'id,size,@microsoft.graph.downloadUrl'`
-in `/api/raw`, `'id,@microsoft.graph.downloadUrl'` in the legacy branch), so an absent value is
-not a missed projection: the drive answered without it.
+`/api/raw` selects the property explicitly (`$select: 'id,size,@microsoft.graph.downloadUrl'`),
+so an absent value is not a missed projection: the drive answered without it. The `/api`
+listing route selects `name,size,id,lastModifiedDateTime,folder,file,video,image`, which does
+not include the preauthenticated URL.
 
 1. A non-empty `@microsoft.graph.downloadUrl` that parses as HTTPS with no embedded
    credentials is used as-is — zero extra requests. An empty string, whitespace, `null` or
@@ -116,19 +118,23 @@ only those two path forms: this code addresses items by path, so an item-id URL
 (`/items/{id}`) or any other shape is refused with `upstream-unavailable` rather than
 rewritten by guesswork.
 
-The legacy raw branch in `/api` was already inside the route's outer `guardRoute`, so a Graph
-fault never escaped as an unhandled rejection before this change either: that guard simply
-classified everything as `upstream-unavailable` (502). What changed is the mapping: 401/403
-answer `403 authorization-required`, a Graph 404 answers `404 not-found`, and the rest stay
-502, so an expired grant is no longer reported as a Graph outage.
+The single entry point is not a new code path for the browser: every preview and download
+link already used `/api/raw` (`getRawLink` in `src/components/fileBrowserLinks.js` builds
+`/api/raw/?path=…`), and the one caller that still built the old URL — relative images inside
+a rendered markdown file — now uses the same helper, appending the hashed `odpt` token when
+the containing route is protected. What was removed is the URI, not the behaviour: `/api`
+keeps its `{file}` / `{folder,next?}` contract and `raw=true` is ignored, and `/api/raw` keeps
+the mapping 401/403 → `403 authorization-required`, a Graph 404 → `404 not-found`, and the
+rest → 502 `upstream-unavailable`.
 
 The fallback suite replaces `fetch` with a double that records the URL, `redirect`,
 `Authorization` and whether the body was cancelled, and restores the real `fetch` in
-`afterEach`. Its 16 tests cover both entry points; the single-call case when the property is
-present; an empty, whitespace, `null` and `undefined` value on both entry points; a 2.16 GB
-item; unicode/ó/`#`/space paths; a protected path with no password (zero Graph requests);
-the small-file proxy; folders; six classes of bad `Location`; 200/204/206/429/5xx; 401/403 on
-both entry points; network and non-HTTPS faults; and an `AbortError` asserted to *classify*
+`afterEach`. Its 16 tests cover `/api/raw`, the only download entry point: the single-call
+case when the property is present; an empty, whitespace, `null` and `undefined` value; a
+2.16 GB item; unicode/ó/`#`/space paths; a protected path with no password (zero Graph
+requests); the small-file proxy; folders; six classes of bad `Location`; 200/204/206/429/5xx;
+401/403; network and non-HTTPS faults; and `/api/?path=…&raw=true` answering metadata rather
+than redirecting. One test asserts an `AbortError`
 as an upstream fault. That last test proves the error mapping, not the 10 s expiry: the
 abort is injected, so the timeout duration itself remains unmeasured.
 

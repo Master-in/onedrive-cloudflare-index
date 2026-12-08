@@ -9,8 +9,6 @@ import { DataPlaneError, guardRoute, sendFailure } from '../../utils/apiErrors'
 import { requestTokens } from '../../utils/graphOAuth'
 import { compareHashedToken } from '../../utils/protectedRouteHandler'
 import { getOdAuthTokens, storeOdAuthTokens } from '../../utils/odAuthTokenStore'
-import { runCorsMiddleware } from './raw'
-import { resolveDownloadUrl } from '../../utils/graphDownload'
 
 const basePath = pathPosix.resolve('/', siteConfig.baseDirectory)
 
@@ -148,7 +146,7 @@ async function handleRequest(req: NextApiRequest, res: NextApiResponse) {
     res.setHeader('Allow', 'GET, HEAD')
     return res.status(405).json({ error: 'Method not allowed.' })
   }
-  const { path = '/', raw = false, next = '', sort = '' } = req.query
+  const { path = '/', next = '', sort = '' } = req.query
 
   // Sometimes the path parameter is defaulted to '[...path]' which we need to handle
   if (path === '[...path]') {
@@ -189,41 +187,6 @@ async function handleRequest(req: NextApiRequest, res: NextApiResponse) {
   const requestUrl = `${apiConfig.driveApi}/root${requestPath}`
   // Whether path is root, which requires some special treatment
   const isRoot = requestPath === ''
-
-  // Go for file raw download link, add CORS headers, and redirect to the preauthenticated URL
-  // (kept here for backwards compatibility, and cache headers will be reverted to no-cache)
-  if (raw) {
-    await runCorsMiddleware(req, res)
-
-    try {
-      const { data } = await axios.get(requestUrl, {
-        headers: { Authorization: `Bearer ${accessToken}` },
-        params: {
-          // OneDrive international version fails when only selecting the downloadUrl (what a stupid bug)
-          $select: 'id,@microsoft.graph.downloadUrl',
-        },
-      })
-
-      // Same fallback as /api/raw: a missing @microsoft.graph.downloadUrl is resolved through
-      // the documented /content redirect instead of reporting a missing file.
-      const downloadUrl = await resolveDownloadUrl(
-        requestUrl,
-        accessToken,
-        data['@microsoft.graph.downloadUrl']
-      )
-
-      if (downloadUrl === null) {
-        res.status(404).json({ error: 'No download url found.' })
-      } else {
-        res.redirect(downloadUrl)
-      }
-      return
-    } catch (error: any) {
-      // Same mapping as /api/raw, so a Graph 404 is not reported as an upstream fault.
-      sendFailure(res, error instanceof DataPlaneError ? error.code : upstreamFailure(error))
-      return
-    }
-  }
 
   const fields = 'name,size,id,lastModifiedDateTime,folder,file,video,image'
   const headers = { Authorization: `Bearer ${accessToken}` }

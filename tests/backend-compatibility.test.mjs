@@ -134,10 +134,3 @@ test('a callback on another origin is rejected before Microsoft is contacted', a
   assert.equal(calls.length, 0)
 })
 
-test('legacy /api?raw=true redirects after a single metadata call and never caches', async () => {
-  replies.push({ id: 'f', '@microsoft.graph.downloadUrl': 'https://download.invalid/x' })
-  const r = await call(index, { path: '/file', raw: 'true' })
-  assert.equal(calls.length, 1); assert.equal(r.code, 307); assert.equal(r.location, 'https://download.invalid/x')
-  assert.equal(r.headers['cache-control'], 'private, no-store')
-})
-

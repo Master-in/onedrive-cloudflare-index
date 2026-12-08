@@ -11,6 +11,7 @@ import { tomorrowNight } from 'react-syntax-highlighter/dist/cjs/styles/hljs'
 import 'katex/dist/katex.min.css'
 
 import { getItemPath, getRawLink } from '../fileBrowserLinks'
+import { getStoredToken } from '../../utils/protectedRouteHandler'
 import useFileContent from '../../utils/fetchOnMount'
 import FourOhFour from '../FourOhFour'
 import Loading from '../Loading'
@@ -31,6 +32,9 @@ const MarkdownPreview: FC<{
     validating,
   } = useFileContent(getRawLink(standalone ? path : getItemPath(path, file.name), null), path)
   const { t } = useTranslation()
+  // Relative images load through /api/raw; a protected folder needs the same hashed
+  // token the other subresource previews append, because an <img> cannot send a header.
+  const hashedToken = getStoredToken(path)
 
   // Check if the image is relative path instead of a absolute url
   const isUrlAbsolute = (url: string | string[]) => url.indexOf('://') > 0 || url.indexOf('//') === 0
@@ -56,7 +60,7 @@ const MarkdownPreview: FC<{
         // eslint-disable-next-line @next/next/no-img-element
         <img
           alt={alt}
-          src={isUrlAbsolute(src as string) ? src : `/api/?path=${parentPath}/${src}&raw=true`}
+          src={isUrlAbsolute(src as string) ? src : getRawLink(`${parentPath}/${src}`, hashedToken)}
           title={title}
           width={width}
           height={height}
