@@ -90,7 +90,7 @@ because the runner spawns children, which this sandbox denies.
 | **raw-download-fallback** | **16** |
 | worker-deploy-config | 7 |
 | worker-runtime-boundary | 8 |
-| **total** | **113 tests: 108 pass, 0 fail, 5 skipped** |
+| **total** | **110 tests: 105 pass, 0 fail, 5 skipped** |
 
 The 5 skips are the build-artifact suite, which needs a completed local build to inspect.
 They are counted as skipped, never as passing.
