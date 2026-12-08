@@ -64,7 +64,6 @@
 .row {
   min-width: 0;
   gap: 0.3rem;
-  border-top: 1px solid var(--mi-border);
 }
 .rowLink,
 .tileLink {
@@ -248,7 +247,6 @@
 }
 .tile .actions {
   justify-content: flex-end;
-  border-top: 1px solid var(--mi-border);
   padding: 0.15rem;
 }
 .thumbnail {
