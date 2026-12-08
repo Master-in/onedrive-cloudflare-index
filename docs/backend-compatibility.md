@@ -28,6 +28,7 @@
 | Search rows missing `parentReference.path` | frontend issued **1 `/api/item` request per row** | resolved in **`$batch` groups of 20** (21 rows → 1 search + 2 batch calls) | test asserts 3 calls total |
 | Protected paths | `no-cache` (still shared-cacheable) | `private, no-store`, password file only fetched when a token is present | denial test asserts 0 content calls |
 | Client-supplied secret | AES-“obfuscated” `clientSecret` in `config/api.config.js`, shipped to the browser | removed; `MS_CLIENT_SECRET` server-only | config diff |
+| Download link missing from metadata | 404 `No download url found.` on both `/api/raw` and `/api?raw=true` | `GET <item>/content` for a 302 `Location`; still one Graph call when the property is present | fallback suite: 16 tests |
 
 Kept deliberately: the `/api`, `/api/raw`, `/api/thumbnail`, `/api/search`, `/api/item` response shapes and the `/api/name/[name]` alias; the redirect (not proxy) default for downloads; the `od-protected-token` header plus the legacy `odpt` query parameter, because `f-16 ≤ 4 MiB` previews such as `VideoPreview`/`ImagePreview` load `/api/raw` as a subresource and cannot set a header.
 
@@ -40,10 +41,11 @@ With Node 24, no installed application dependencies, Redis account, credentials 
 node tests/backend-compatibility.test.mjs   # backend handlers: 12 tests
 node tests/oauth-setup.test.mjs             # wizard helpers against the same handler: 5 tests
 node tests/worker-runtime-boundary.test.mjs # isolate lifecycle: import, env, per-request sockets: 8 tests
+node tests/raw-download-fallback.test.mjs   # download URL fallback, endpoint contract and failure mapping: 16 tests
 node src/components/fileBrowserLinks.test.cjs  # client URL building: 4 tests
 ```
 
-Both files import the real TS modules and replace only network, storage and framework middleware dependencies. Counts are data-plane request counts, not benchmarks for latency, quota consumption or real CDN hits.
+Every suite imports the real TS modules; only network, storage and framework middleware dependencies are replaced. `tests/graph-download-transport.test.mjs` (6 tests, added by the review pass) covers the same resolver over a real socket instead of a `Response` double; it is not in the list above, and the totals that include it are in [download-fallback.md](download-fallback.md) and [cloudflare-workers.md](cloudflare-workers.md). Counts are data-plane request counts, not benchmarks for latency, quota consumption or real CDN hits.
 
 ## Worker runtime boundary: an isolate is not a process
 
@@ -64,6 +66,75 @@ The price of one connection per operation is one TCP/TLS handshake per storage c
 `node tests/worker-runtime-boundary.test.mjs` reproduces the boundary offline: it imports every route with `REDIS_URL`, `MS_CLIENT_SECRET` and the owner unset (no connection opened, no token read, no throw), asserts `503 setup-incomplete` on all six data routes and on `GET /api/oauth` (no cookie, no redirect to Microsoft), then asserts that two sequential requests open **two** connections and that both are closed (no connection serves two operations), that two concurrent requests open two distinct sockets, that a failing store still closes the connection it opened, and that the flow cookie keeps `Secure` for a loopback and a non-loopback redirect alike, on issuance and on clearing.
 
 Still unvalidated: an actual `wrangler deploy`, real isolate recycling under load, `ioredis` behaviour on `nodejs_compat` in production, the six-connection limit under concurrent previews, and whether the deployment's Redis endpoint accepts TLS from Cloudflare's egress. Those need a deployed Worker, not a fake.
+
+## Download URL fallback: `/content` instead of a 404
+
+Graph normally returns `@microsoft.graph.downloadUrl` in driveItem metadata, and
+[driveitem-get-content](https://learn.microsoft.com/en-us/graph/api/driveitem-get-content?view=graph-rest-1.0)
+documents the same URL behind a `302 Found` `Location`. It also documents that the
+preauthenticated URL needs no `Authorization` header and expires within minutes. A
+reported item — a 2.16 GB Chinese/ó-titled `video/mp4` — returned complete, correct
+metadata with no download link, so both entry points answered 404 for a file that exists.
+
+`src/utils/graphDownload.ts` is now the single resolution point for both `/api/raw` and
+the legacy `/api?raw=true` branch:
+
+Both entry points still select the property explicitly (`$select: 'id,size,@microsoft.graph.downloadUrl'`
+in `/api/raw`, `'id,@microsoft.graph.downloadUrl'` in the legacy branch), so an absent value is
+not a missed projection: the drive answered without it.
+
+1. A non-empty `@microsoft.graph.downloadUrl` that parses as HTTPS with no embedded
+   credentials is used as-is — zero extra requests. An empty string, whitespace, `null` or
+   `undefined` all count as absent and take the fallback; an unusable value is never
+   redirected to.
+2. Otherwise the code requests `<item>/content` on the same authenticated driveItem. Only
+   the configured `driveApi` origin ever receives the bearer token; the download host never does.
+3. The response is inspected with `redirect: 'manual'`. Workers document that `manual`
+   "returns the redirect response without following it", so the real status and `Location` are
+   visible and can be validated before anything follows them ([fetch](https://developers.cloudflare.com/workers/runtime-apis/fetch/)).
+   The mode is passed explicitly rather than left to whatever the platform's default is.
+4. The full media body is not buffered: only the status and `Location` header are inspected,
+   and the body is cancelled in a `finally`. Cancelling is not a claim that zero bytes were
+   ever read — by the time a response arrives the network stack may already hold a buffer —
+   only that the item is never accumulated or streamed through this code. A 10 s
+   `AbortController` bounds the request; the timeout is not measured in a test (see below).
+
+Failure mapping keeps the file-missing report narrow:
+
+| Upstream | Result |
+| --- | --- |
+| 3xx with an HTTPS, credential-free `Location` | redirect the browser to it |
+| 3xx with an empty, malformed, non-HTTPS or credential-bearing `Location` | 502 `upstream-unavailable` |
+| 404 | 404 `No download url found.` (a folder or a stream-less item) |
+| 401 / 403 | 403 `authorization-required` |
+| 200 / 204 / 206, 429, 5xx, network error, timeout, non-HTTPS `driveApi` | 502 `upstream-unavailable` |
+
+Two behaviours are deliberate and asserted. The `/content` path keeps Graph's
+path-addressing colon (`/root:/{path}:/content`, and `/root/content` for the drive root),
+because `/root:/{path}/content` names a different item and 404s. `contentEndpoint()` accepts
+only those two path forms: this code addresses items by path, so an item-id URL
+(`/items/{id}`) or any other shape is refused with `upstream-unavailable` rather than
+rewritten by guesswork.
+
+The legacy raw branch in `/api` was already inside the route's outer `guardRoute`, so a Graph
+fault never escaped as an unhandled rejection before this change either: that guard simply
+classified everything as `upstream-unavailable` (502). What changed is the mapping: 401/403
+answer `403 authorization-required`, a Graph 404 answers `404 not-found`, and the rest stay
+502, so an expired grant is no longer reported as a Graph outage.
+
+The fallback suite replaces `fetch` with a double that records the URL, `redirect`,
+`Authorization` and whether the body was cancelled, and restores the real `fetch` in
+`afterEach`. Its 16 tests cover both entry points; the single-call case when the property is
+present; an empty, whitespace, `null` and `undefined` value on both entry points; a 2.16 GB
+item; unicode/ó/`#`/space paths; a protected path with no password (zero Graph requests);
+the small-file proxy; folders; six classes of bad `Location`; 200/204/206/429/5xx; 401/403 on
+both entry points; network and non-HTTPS faults; and an `AbortError` asserted to *classify*
+as an upstream fault. That last test proves the error mapping, not the 10 s expiry: the
+abort is injected, so the timeout duration itself remains unmeasured.
+
+Still unvalidated: the real cause of the missing property for that item, and whether a
+production tenant answers `/content` with 302 for it rather than 404. The tests prove the
+code path, not the tenant's behaviour.
 
 ## Setup flow: server-side PKCE replaces the client wizard
 

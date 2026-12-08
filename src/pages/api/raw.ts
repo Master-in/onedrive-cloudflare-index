@@ -5,8 +5,9 @@ import axios from 'axios'
 import Cors from 'cors'
 
 import { driveApi, cacheControlHeader } from '../../../config/api.config'
-import { guardRoute, sendFailure } from '../../utils/apiErrors'
+import { DataPlaneError, guardRoute, sendFailure } from '../../utils/apiErrors'
 import { encodePath, getAccessToken, checkAuthRoute, upstreamFailure } from '.'
+import { resolveDownloadUrl } from '../../utils/graphDownload'
 
 // CORS middleware for raw links: https://nextjs.org/docs/api-routes/api-middlewares
 export function runCorsMiddleware(req: NextApiRequest, res: NextApiResponse) {
@@ -67,27 +68,39 @@ async function handleRequest(req: NextApiRequest, res: NextApiResponse) {
       },
     })
 
-    if ('@microsoft.graph.downloadUrl' in data) {
-      // Only proxy raw file content response for files up to 4MB
-      if (proxy && 'size' in data && data['size'] < 4194304) {
-        const { headers, data: stream } = await axios.get(data['@microsoft.graph.downloadUrl'] as string, {
-          responseType: 'stream',
-        })
-        // Only forward representation headers. Upstream/CDN cache directives must not override our policy.
-        for (const name of ['content-type', 'content-length', 'content-disposition']) {
-          if (headers[name] != null) res.setHeader(name, headers[name])
-        }
-        res.setHeader('Cache-Control', message === '' ? cacheControlHeader : 'private, no-store')
-        stream.pipe(res)
-      } else {
-        res.redirect(data['@microsoft.graph.downloadUrl'])
-      }
-    } else {
+    // Observed: this item's metadata response carries no @microsoft.graph.downloadUrl, so the
+    // documented /content endpoint is used instead of reporting a missing file.
+    const downloadUrl = await resolveDownloadUrl(
+      requestUrl,
+      accessToken,
+      data['@microsoft.graph.downloadUrl']
+    )
+
+    if (downloadUrl === null) {
+      // Only a 404 (folder or stream-less item) reaches this branch; other failures are typed.
       res.status(404).json({ error: 'No download url found.' })
+      return
+    }
+
+    // Only proxy raw file content response for files up to 4MB
+    if (proxy && 'size' in data && data['size'] < 4194304) {
+      const { headers, data: stream } = await axios.get(downloadUrl, {
+        responseType: 'stream',
+      })
+      // Only forward representation headers. Upstream/CDN cache directives must not override our policy.
+      for (const name of ['content-type', 'content-length', 'content-disposition']) {
+        if (headers[name] != null) res.setHeader(name, headers[name])
+      }
+      res.setHeader('Cache-Control', message === '' ? cacheControlHeader : 'private, no-store')
+      stream.pipe(res)
+    } else {
+      res.redirect(downloadUrl)
     }
     return
   } catch (error: any) {
-    sendFailure(res, upstreamFailure(error))
+    // A typed failure (e.g. authorization-required from /content) keeps its category; an axios
+    // error still maps by its Graph status, so a 404 stays a 404.
+    sendFailure(res, error instanceof DataPlaneError ? error.code : upstreamFailure(error))
     return
   }
 }

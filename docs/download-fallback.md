@@ -1,0 +1,133 @@
+# Download fallback — acceptance record
+
+Scope: the change that makes `/api/raw` and the legacy `/api?raw=true` branch resolve a
+missing `@microsoft.graph.downloadUrl` through `GET <item>/content` instead of answering
+404 for a file that exists. This page records what was verified on this host, how, and what
+was not. At the time of this review the change was uncommitted, undeployed, and had not been
+run against a Microsoft tenant.
+
+Tree under test: working tree on top of `bf4876d8f95a9a34b78aef9968cdd22cf658f473`.
+Node v24.20.0, pnpm 8.15.9, Next.js 16.5.0.
+
+## What was reviewed
+
+| File | Role |
+| --- | --- |
+| `src/utils/graphDownload.ts` | single resolution point: trust the metadata URL when usable, otherwise ask `/content` |
+| `src/pages/api/raw.ts` | modern download entry point; keeps the < 4 MiB proxy branch |
+| `src/pages/api/index.ts` | legacy `?raw=true` branch, now inside the handler's `try`/`catch` |
+| `src/utils/apiErrors.ts` | `DataPlaneError` plus the status mapping used by both entries |
+
+Three properties were read in the code and then asserted. They are stated narrowly, because
+each has a boundary:
+
+1. **`redirect: 'manual'` in the fallback request.** While resolving a missing
+   `downloadUrl`, the resolver reads the 302 and does not let the platform follow it; the
+   preauthenticated URL is taken from `Location` and handed to the browser. This is a
+   property of the resolver's own request, not of the application: the small-file proxy
+   branch in `/api/raw` opens the download host deliberately, and a browser follows the
+   redirect by design.
+2. **The media body of the `/content` answer is not buffered.** Only the status and
+   `Location` are read, and `discardBody` cancels `response.body` in a `finally`. What
+   the tests establish is that the stream is cancelled before the whole body is written and
+   that no full item is accumulated — not that zero bytes ever reached the runtime. By the
+   time a `fetch` promise resolves, the network stack may already hold a buffer of the
+   body, and cancelling cannot un-read it.
+3. **The bearer token only reaches the configured Graph origin.** `trustedGraphEndpoint`
+   compares the request origin with `driveApi` before the request is made, so the
+   preauthenticated download host never receives the `Authorization` header from the
+   resolver. The proxy branch sends no token either, but it does contact the download host —
+   see property 1.
+
+## Two suites, because they answer different questions
+
+`tests/raw-download-fallback.test.mjs` (16 tests, written by the implementer) drives the
+**real route handlers** — query parsing, auth gate, CORS, `$select`, the < 4 MiB proxy
+branch, the failure mapping — with a `fetch` double. It proves the handler answers the right
+thing. It cannot prove that a real `Response` behaves the way the double says.
+
+`tests/graph-download-transport.test.mjs` (6 tests, added by this review) covers that gap by
+talking to a **real socket**. A loopback HTTP server on `127.0.0.1:0` answers the paths the
+resolver requests; the only substitution is a transport wrapper installed on
+`globalThis.fetch` for the duration of the file, which rewrites the configured
+`https://graph.invalid` origin and the `https://download.invalid` host onto that server and
+otherwise passes `init` through untouched. Production code still sees the HTTPS URLs it
+validates — `redirect`, `method`, `headers` and `signal` reach the platform `fetch`
+unchanged — so the test exercises the real HTTP stack without weakening a single check.
+
+| Assertion | What it establishes |
+| --- | --- |
+| a 302 is read, not followed | exactly one request leaves the runtime, its `Authorization` is `Bearer test-access`, and the redirect target is hit **0** times |
+| the same reachable 302: refused by the resolver, followed by the platform | one fixture, two redirect modes. The resolver receives a 302 whose `Location` is an absolute `http` loopback URL, rejects it as `upstream-unavailable` and stops after its single request; the platform's own `fetch` with `redirect: 'follow'` on the same URL follows to `/media/loop` and reads `media body`. The difference between the halves is the redirect mode, not the fixture. |
+| a 302 carrying 16 MiB is cancelled | the server observes the body closed early and fewer bytes written than the full body — the item is not pulled into the runtime |
+| real 404 → `null`, real 401 → `authorization-required` | status classification against real responses, token present on both |
+| a refused `connect()` → `upstream-unavailable` | the catch path, on a socket the kernel rejects. A control `fetch` to the same just-closed port must fail with `cause.code === 'ECONNREFUSED'` first, so the classification is not resting on an arbitrary fetch-level rejection |
+| the fixture, not a mock, is what ran | the server address is loopback and the wrapper is still installed at the end of the file |
+
+Both files restore `globalThis.fetch` when they finish, and the transport file closes the
+server and its sockets in `after` — including on a failing test.
+
+## Regression run
+
+Run one file at a time, `node <file>`, in this tree. `node --test tests/` is not usable here
+because the runner spawns children, which this sandbox denies.
+
+| Suite | Assertions |
+| --- | --- |
+| api-errors | 7 |
+| backend-compatibility | 12 |
+| build-artifact-ssr | 5 — all skipped: needs a completed build |
+| directory-error-state | 9 |
+| directory-fetch-to-render | 7 |
+| frontend-render | 6 |
+| **graph-download-transport** | **6** |
+| hooks-hydration | 4 |
+| i18n-locales | 6 |
+| navbar-hydration | 1 |
+| next-config-worker-threads | 8 |
+| oauth-setup | 5 |
+| preview-client-boundary | 4 |
+| **raw-download-fallback** | **16** |
+| worker-deploy-config | 7 |
+| worker-runtime-boundary | 8 |
+| **total** | **111 tests: 106 pass, 0 fail, 5 skipped** |
+
+The 5 skips are the build-artifact suite, which needs a completed local build to inspect.
+They are counted as skipped, never as passing.
+
+`node src/components/fileBrowserLinks.test.cjs` → 4 pass, 0 fail, counted separately because
+it lives under `src/`.
+
+Other checks:
+
+| Command | Result |
+| --- | --- |
+| `node node_modules/typescript/bin/tsc --noEmit --incremental false` | exit 0, no diagnostics |
+| `node node_modules/eslint/bin/eslint.js .` | exit 0 — 0 errors, 1 warning: `import/no-anonymous-default-export` in `eslint.config.mjs` (pre-existing, unrelated to this change) |
+| `next build --webpack` | **exit 1** at `Running TypeScript ... spawn EPERM` |
+
+The build did not complete on this host: it forks a child process for its TypeScript step and
+the sandbox denies the spawn. The attempt stopped before any page was compiled, so it is
+reported as a failure and **no build result is claimed here**. In particular, the two route
+handlers and the new module have not been through a production build since they were written;
+`tsc` and `eslint` accept them, and that is a type-and-lint result, not a build result.
+
+No background process was left behind: the job list is empty and every server the tests start
+is closed in the same run.
+
+## Not verified
+
+- **The tenant's own behaviour.** Whether a real Microsoft 365 drive answers `/content` with
+  a 302 for the item that triggered the report, and why that item omitted
+  `@microsoft.graph.downloadUrl` in the first place. Both suites prove the code path, not
+  the tenant.
+- **A browser following the 302.** The tests stop at the URL handed back; the redirect the
+  browser then performs, and whether the preauthenticated link's short lifetime is long
+  enough, were not observed.
+- **The 10 s abort in production.** `DOWNLOAD_TIMEOUT_MS` bounds the request, but the suite
+  asserts the classification of an abort, not the expiry of the real timer.
+- **A deployed Worker.** Cloudflare's `fetch` is the platform's, not Node's; that a
+  `redirect: 'manual'` response arrives with a readable `Location` there is documented
+  behaviour (and is why the code is written this way) but was not observed on this host.
+- **The real route under load.** The < 4 MiB proxy branch is asserted against a double; no
+  real stream was piped.
