@@ -76,9 +76,10 @@ because the runner spawns children, which this sandbox denies.
 | --- | --- |
 | api-errors | 7 |
 | backend-compatibility | 11 |
-| build-artifact-ssr | 5 — all skipped: needs a completed build |
+| build-artifact-ssr | 7 — skipped when no build is present |
 | directory-error-state | 9 |
 | directory-fetch-to-render | 7 |
+| **flv-stream** | **8** |
 | frontend-render | 6 |
 | **graph-download-transport** | **6** |
 | hooks-hydration | 4 |
@@ -86,16 +87,31 @@ because the runner spawns children, which this sandbox denies.
 | navbar-hydration | 1 |
 | next-config-worker-threads | 8 |
 | oauth-setup | 5 |
-| preview-client-boundary | 4 |
+| preview-client-boundary | 5 |
 | **raw-download-fallback** | **16** |
+| **subtitle-track** | **6** |
+| **vendor-assets** | **6** |
+| **video-preview** | **11** |
+| **video-preview-lifecycle** | **12** |
 | worker-deploy-config | 7 |
 | worker-runtime-boundary | 8 |
-| **total** | **110 tests: 105 pass, 0 fail, 5 skipped** |
+| **total** | **156 assertions: 156 pass, 0 fail, 0 skipped after a build; 7 skip on a clean checkout** |
 
-The 5 skips are the build-artifact suite, which needs a completed local build to inspect.
-They are counted as skipped, never as passing.
+The 7 build-artifact assertions need a completed local build to inspect. They are counted as skipped when no
+build is present, never as passing.
 
-`node src/components/fileBrowserLinks.test.cjs` → 4 pass, 0 fail, counted separately because
+`video-preview-lifecycle` mounts the component with `react-test-renderer` and lets its effects run, so it
+covers behaviour the render-to-string suites cannot: source changes, a late engine, teardown, and caption
+failures that must not surface as unhandled rejections. Two of its assertions are about the media element
+itself, so the engine double blanks the element it holds the way `mpegts.js` does on detach. One mounts the
+preview and switches FLV → MP4: the element the MP4 plays on must be a different node, and it must still
+carry its `src` after the old player's teardown has run. The other is the negative control — the same
+surface, same engine, same teardown, without the key — and it must end with the `src` blanked. Drop the key
+from `VideoPreview` and only the first one fails; drop the engine's blanking and only the control fails.
+The other `video-preview` suite still renders the same component statically; both are kept because they
+fail for different reasons.
+
+`node src/components/fileBrowserLinks.test.cjs` → 10 pass, 0 fail, counted separately because
 it lives under `src/`.
 
 Other checks:
@@ -104,13 +120,13 @@ Other checks:
 | --- | --- |
 | `node node_modules/typescript/bin/tsc --noEmit --incremental false` | exit 0, no diagnostics |
 | `node node_modules/eslint/bin/eslint.js .` | exit 0 — 0 errors, 1 warning: `import/no-anonymous-default-export` in `eslint.config.mjs` (pre-existing, unrelated to this change) |
-| `next build --webpack` | **exit 1** at `Running TypeScript ... spawn EPERM` |
+| `next build --webpack`, unrestricted shell, committed config | **exit 0** — `Finished TypeScript in 3.1s`, `Compiled successfully in 2.7s`, 13 page routes, 16 prerendered pages (8 locales × `404`/`500`), `.next/BUILD_ID` written |
 
-The build did not complete on this host: it forks a child process for its TypeScript step and
-the sandbox denies the spawn. The attempt stopped before any page was compiled, so it is
-reported as a failure and **no build result is claimed here**. In particular, the two route
-handlers and the new module have not been through a production build since they were written;
-`tsc` and `eslint` accept them, and that is a type-and-lint result, not a build result.
+The build needs one child process for its TypeScript step, so under the default restricted sandbox it stops at
+`Running TypeScript ... spawn EPERM` with exit 1 — a limit of that sandbox, not a failing build. Re-run in a
+shell where `fork` is permitted, with no change to the tree or to `next.config.js`, it completed at exit 0 and
+wrote a real `.next`. The two route handlers and the new module therefore have been through a production build,
+and `tests/build-artifact-ssr.test.mjs` passed 7 of 7 against that output.
 
 No background process was left behind: the job list is empty and every server the tests start
 is closed in the same run.

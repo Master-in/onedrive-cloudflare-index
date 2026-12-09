@@ -48,8 +48,8 @@ const EPUBPreview = dynamic(() => import('./previews/EPUBPreview'), {
   ssr: false,
 })
 
-// plyr and mpegts.js touch document/window at module scope, so the video player must never
-// be part of the server render graph
+// @videojs/react/video mounts layout hooks that need a DOM and ships its own stylesheet, and
+// mpegts.js reads window at module scope, so the player must stay out of the server render graph
 const VideoPreview = dynamic(() => import('./previews/VideoPreview'), {
   ssr: false,
 })

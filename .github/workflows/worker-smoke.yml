@@ -65,6 +65,29 @@ jobs:
         # before a build could spend minutes reproducing it.
         run: node tests/next-config-worker-threads.test.mjs
 
+      - name: Check the player boundary
+        # The player is the one module that touches a DOM. If it leaks back into the server graph
+        # the build dies in "Collecting page data", so assert the boundary before spending a build.
+        # The FLV and caption lifecycles are pure functions with an injected engine/transport, so
+        # their attach/teardown/abort paths run here without a browser or a build.
+        #
+        # video-preview-lifecycle mounts the real component with react-test-renderer and lets its
+        # effects run: it is what catches an FLV element being handed to a settled MP4 source, and a
+        # caption failure escaping as an unhandled rejection. A renderer only, no browser needed.
+        run: |
+          node tests/preview-client-boundary.test.mjs
+          node tests/video-preview.test.mjs
+          node tests/video-preview-lifecycle.test.mjs
+          node tests/flv-stream.test.mjs
+          node tests/subtitle-track.test.mjs
+
+      - name: Check the vendored player stylesheet
+        # The skin ships its own @layer CSS, which the project's Tailwind pipeline rejects, so it is
+        # served as a static asset instead. Fail if the copy drifts from the locked package.
+        run: |
+          node tests/vendor-assets.test.mjs
+          node scripts/vendor-assets.mjs --check
+
       - name: Check the deploy target
         # Workers Builds overrides wrangler.jsonc's top-level "name" with the project name but
         # never the services array, so a stale WORKER_SELF_REFERENCE only shows up at deploy time

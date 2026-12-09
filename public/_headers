@@ -4,6 +4,11 @@
 /_next/static/*
   Cache-Control: public, max-age=31536000, immutable
 
+# Vendor assets are named after the version they were copied from
+# (scripts/vendor-assets.mjs), so a new version arrives under a new path.
+/vendor/*
+  Cache-Control: public, max-age=31536000, immutable
+
 /icons/*
   Cache-Control: public, max-age=86400
 

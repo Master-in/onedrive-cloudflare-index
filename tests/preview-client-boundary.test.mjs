@@ -1,13 +1,13 @@
 /**
  * SSR boundary regression: collecting page data for the site (the file listing
- * path) must never evaluate browser-only player libraries such as plyr.
- * Before this guard, importing FileListing in Node pulled "plyr" at module
- * evaluation time and crashed on document.createElement.
+ * path) must never evaluate the video player or the DOM-bound pieces it depends on.
+ * Before this guard, importing FileListing in Node pulled the browser-only player at
+ * module evaluation time and crashed on document.createElement.
  * Run: node --test tests/preview-client-boundary.test.mjs
  */
 import { registerHooks } from 'node:module'
-import { readdirSync, readFileSync } from 'node:fs'
-import { fileURLToPath, pathToFileURL } from 'node:url'
+import { readFileSync } from 'node:fs'
+import { fileURLToPath } from 'node:url'
 import test from 'node:test'
 import assert from 'node:assert/strict'
 
@@ -30,9 +30,10 @@ globalThis.__apiConfig = {
   scope: 'User.Read',
 }
 
-// Packages that evaluate DOM APIs at module scope and therefore explode during SSR.
-// plyr touches document.createElement, mpegts.js touches window.
-const BROWSER_ONLY = ['plyr', 'mpegts.js']
+// Packages the video preview pulls in. @videojs/react/video mounts layout hooks that need a
+// DOM and ships the skin stylesheet; mpegts.js reads window at module scope. Neither may reach
+// the server render graph.
+const PLAYER_PACKAGES = ['@videojs/react', 'mpegts.js']
 const requested = []
 
 const stub = code => ({ url: 'data:text/javascript,' + encodeURIComponent(code), shortCircuit: true })
@@ -52,35 +53,13 @@ const STUBS = {
   'react-syntax-highlighter/dist/cjs/styles/hljs': 'export default {}',
 }
 
-// pnpm keeps plyr nested under plyr-react, so a bare 'plyr' specifier does not resolve
-// from this project root. Find the nested copy so the sanity check still evaluates
-// the real module instead of failing with ERR_MODULE_NOT_FOUND for the wrong reason.
-function plyrEntry() {
-  const pnpmDir = new URL('../node_modules/.pnpm/', import.meta.url)
-  for (const dirent of readdirSync(pnpmDir, { withFileTypes: true })) {
-    if (!dirent.isDirectory() || !dirent.name.startsWith('plyr@')) continue
-    const candidate = fileURLToPath(
-      new URL(`../node_modules/.pnpm/${dirent.name}/node_modules/plyr/dist/plyr.js`, import.meta.url)
-    )
-    try {
-      readFileSync(candidate)
-      return candidate
-    } catch {}
-  }
-  return null
-}
-
 registerHooks({
   resolve(id, ctx, next) {
     const pkg = id.startsWith('@') ? id.split('/').slice(0, 2).join('/') : id.split('/')[0]
-    if (BROWSER_ONLY.includes(pkg)) requested.push(id)
+    if (PLAYER_PACKAGES.includes(pkg)) requested.push(id)
     // Node ESM cannot resolve the package's directory-style subpath; point it at the index.
     if (id === 'react-syntax-highlighter/dist/cjs/styles/hljs') id += '/index.js'
     if (STUBS[id]) return stub(STUBS[id])
-    if (id === 'plyr') {
-      const entry = plyrEntry()
-      if (entry) return { url: pathToFileURL(entry).href, shortCircuit: true }
-    }
     if (id.endsWith('/site.config')) return stub('export default globalThis.__siteConfig')
     if (id.endsWith('/api.config')) return stub('export default globalThis.__apiConfig')
     if (id.endsWith('.css')) return stub('export default new Proxy({},{get:(_,k)=>String(k)})')
@@ -130,12 +109,29 @@ test('page entries load in Node without evaluating the player', async () => {
   assert.deepEqual(requested, [], 'browser-only player packages must not be imported by a page entry')
 })
 
-test('sanity: the browser-only list actually detects a direct plyr import', async () => {
-  // Guards against the assertion above passing for the wrong reason.
+test('the video preview itself loads and wires the Video.js preset', async () => {
+  const VideoPreview = (await import('../src/components/previews/VideoPreview.tsx')).default
+  assert.equal(typeof VideoPreview, 'function', 'the preview module must evaluate under Node')
+  assert.ok(
+    requested.includes('@videojs/react/video'),
+    'the preview must import @videojs/react/video; the player was migrated off plyr'
+  )
+  assert.ok(
+    !requested.some(id => id === 'plyr' || id === 'plyr-react'),
+    'plyr must no longer appear anywhere in the module graph'
+  )
+  assert.ok(
+    !requested.includes('mpegts.js'),
+    'mpegts.js must stay behind the lazy FLV import instead of running at module scope'
+  )
+})
+
+test('sanity: the guard observes a module that really needs a browser', async () => {
+  // Guards against the assertions above passing for the wrong reason.
   await assert.rejects(async () => {
-    await import('plyr')
+    await import('mpegts.js')
   }, /document|window|ReferenceError|is not defined/)
-  assert.ok(requested.includes('plyr'), 'the resolve hook must observe the direct plyr import')
+  assert.ok(requested.includes('mpegts.js'), 'the resolve hook must observe the direct import')
 })
 
 test('FileListing keeps video/audio previews behind an ssr:false dynamic boundary', () => {

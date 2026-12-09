@@ -13,8 +13,8 @@ What is verified and what is not is separated below, because the two are easy to
 | --- | --- | --- |
 | Verified in the real pipeline | Workers Builds runs this repository's own build command and produces a complete artifact: compile, `Worker saved in .open-next/worker.js`, `Success! Uploaded 314 files`, `Total Upload: 12732.14 KiB` | the pipeline's build log, quoted under [Package size](#package-size) |
 | Verified in the real pipeline | The deploy step **fails**: the Cloudflare API rejected the version with `10143` on the stale self-reference binding | same log; cause and fix under [Worker name](#worker-name-and-matching-it-to-the-dashboard-project) |
-| Verified, full — no build involved | The 16 files under `tests/` run 110 assertions: 105 pass, 0 fail, 5 skip (the build-artifact suite, which needs a build); `src/components/fileBrowserLinks.test.cjs` passes 4 of 4 separately; `tsc --noEmit` exit 0; `eslint .` exit 0 with 0 errors and 1 standing warning | commands and exit codes in [Current local checks](#current-local-checks) |
-| Verified, historical only — the local `next build` | `next build --webpack` exited 0 with 13 pages here, but **that run used `workerThreads: true`**, the config that broke Workers Builds | superseded by the pipeline run above; see [Current local checks](#current-local-checks) |
+| Verified, full — no build involved | The 21 files under `tests/` run 156 assertions: 156 pass, 0 fail, 0 skip in this tree with a `.next` present — the 7 build-artifact assertions are the ones that would otherwise skip; `src/components/fileBrowserLinks.test.cjs` passes 10 of 10 separately; `tsc --noEmit` exit 0; `eslint .` exit 0 with 0 errors and 1 standing warning | commands and exit codes in [Current local checks](#current-local-checks) |
+| Verified — the local `next build` | `next build --webpack` exited 0 on this tree with the committed `next.config.js` and no scaffolding: `Finished TypeScript in 3.1s` (the real project check, no `ignoreBuildErrors`), `Compiled successfully in 2.7s`, 13 page routes and 16 prerendered pages (8 locales × `404`/`500`), `.next/BUILD_ID` `Aa3yPBoWvOCMU0wvsJkEe`; `tests/build-artifact-ssr.test.mjs` then passed 7/7 against that output | commands and exit codes in [Current local checks](#current-local-checks) |
 | Verified, with local scaffolding | `opennextjs-cloudflare build` produces `.open-next/worker.js` + `.open-next/assets` (317 files), server functions bundled | build log, see [How the build ran here](#how-the-build-ran-here) — on Windows this needed temporary, uncommitted scaffolding |
 | Verified, historical reading — the dry-run | `wrangler deploy --dry-run` read the real `wrangler.jsonc`, resolved both bindings, and reported the upload size — that run **predates the rename** and prints the old name | dry-run log, see [Package size](#package-size) |
 | Verified, with local scaffolding | The built artifact actually serves requests inside `workerd` (8 locales, static assets, API routes) | route table below — a bare `workerd` binary behind a hand-written service config (custom `ASSETS` service, `NEXT_PRIVATE_MINIMAL_MODE=1`), **not** `pnpm preview` and **not** Cloudflare |
@@ -36,22 +36,28 @@ previous pass (7 suites, 42 assertions) and no longer describes this tree.
 | --- | --- |
 | `pnpm exec tsc --noEmit` | **exit 0**, no diagnostics |
 | `eslint .` — the command `pnpm run lint` runs | **exit 0, 0 errors, 1 warning** — `import/no-anonymous-default-export` in `eslint.config.mjs`. Run here as `node node_modules/eslint/bin/eslint.js .` because this sandbox denies the child-process spawn `pnpm` needs; same CLI, same arguments, same working directory |
-| 16 files under `tests/`, `node <file>` one at a time | **110 assertions: 105 pass, 0 fail, 5 skipped** — 7 api-errors, 11 backend-compatibility, 5 *skipped* build-artifact-ssr, 9 directory-error-state, 7 directory-fetch-to-render, 6 frontend-render, 6 graph-download-transport, 4 hooks-hydration, 6 i18n-locales, 1 navbar-hydration, 8 next-config-worker-threads, 5 oauth-setup, 4 preview-client-boundary, 16 raw-download-fallback, 7 worker-deploy-config, 8 worker-runtime-boundary. The five skips are `build-artifact-ssr`, which needs a completed local build to inspect and therefore cannot assert anything on a host that cannot build; they skip rather than pass silently |
-| `node src/components/fileBrowserLinks.test.cjs` | **4 assertions, 4 pass, 0 fail** — listed separately: it lives in `src/`, not in `tests/`, so it is not counted in that total |
+| 21 files under `tests/`, `node <file>` one at a time | **156 assertions: 156 pass, 0 fail, 0 skipped after a local build** — 7 api-errors, 11 backend-compatibility, 7 build-artifact-ssr, 9 directory-error-state, 7 directory-fetch-to-render, 8 flv-stream, 6 frontend-render, 6 graph-download-transport, 4 hooks-hydration, 6 i18n-locales, 1 navbar-hydration, 8 next-config-worker-threads, 5 oauth-setup, 5 preview-client-boundary, 16 raw-download-fallback, 6 subtitle-track, 6 vendor-assets, 12 video-preview-lifecycle, 11 video-preview, 7 worker-deploy-config, 8 worker-runtime-boundary. The seven `build-artifact-ssr` assertions need a completed `.next` to inspect: they ran here because a build was present, and they skip (never pass silently) on a clean checkout |
+| `node src/components/fileBrowserLinks.test.cjs` | **10 assertions, 10 pass, 0 fail** — listed separately: it lives in `src/`, not in `tests/`, so it is not counted in that total |
 
-The build rows are deliberately absent. `next build` needs to fork a child process for its TypeScript
-step, and this development sandbox denies it — the attempt stops at `Running TypeScript ... spawn EPERM`,
-`exit 1`, before any page is compiled. So **no build result in this document was produced on this host after
-the last source change**; the artifact the pipeline built is the current evidence, quoted where it is used
-rather than re-derived here.
+The `next build` row needs a sentence of its own, because the same command has two outcomes here depending on the
+shell. Under the *default* sandbox, which denies `fork`, the stock command stops at `Running TypeScript ... spawn EPERM`, `exit 1`, before any
+page is compiled. Re-run in a shell that permits child processes — same working tree, the committed
+`next.config.js`, no scaffolding of any kind — the same command completed: `Finished TypeScript in 3.1s` (the
+real project check, no `ignoreBuildErrors` anywhere), `Compiled successfully in 2.7s`, `Generating static pages
+using 16 workers (16/16) in 2.7s`, `exit 0`. That produced 13 page routes and 16 prerendered pages — the eight
+shipped locales times `404` and `500`, not sixteen application routes — with `.next/BUILD_ID` =
+`Aa3yPBoWvOCMU0wvsJkEe`, and `tests/build-artifact-ssr.test.mjs` then passed 7 of 7 against that output. The
+earlier scaffolded attempt that this page used to quote (`workerThreads: true`, `useTypeScriptCli: false`) is
+superseded by that run and is no longer the evidence for anything here: the shipped configuration builds as
+committed.
 
 Two caveats about how the numbers above were obtained, because both are easy to misread:
 
 - The test files must be run **one at a time** here. `node --test tests/` fails with `Error: spawn EPERM`
   from the runner's own child-process spawn — a restriction of this development sandbox, not a failing
   assertion. On an ordinary machine `node --test tests/` runs the same files.
-- Everything that needs no build — the 105 assertions that can run here, `tsc`, `eslint`, and the workflow's
-  YAML — was re-run after every source change described on this page.
+- Everything that needs no build — the 149 assertions that can run here without a `.next` tree, `tsc`,
+  `eslint`, and the workflow's YAML — was re-run after every source change described on this page.
 - The lint row is unaffected by the local scratch tree now. `eslint.config.mjs` ignores the root-level
   verification artifacts (`.dsh-*`, `.dsh-*/**`, `.frozen-check/**`, `.npm-cache/**`, `.npm-cache-tmp/**`)
   alongside `.next`/`.open-next`/`.wrangler`, which is what removed the former `7 errors` that all came from
@@ -59,13 +65,16 @@ Two caveats about how the numbers above were obtained, because both are easy to 
   application, test, and configuration sources are never excluded, so a real error cannot hide behind them.
 
 Why the counts differ from the older record: the page count fell because no route is statically generated in
-this fork (i18n plus per-request Graph calls), and `tests/` grew from 7 files to 16 — the two newest,
-`tests/worker-deploy-config.test.mjs` and `tests/raw-download-fallback.test.mjs`, guard the Worker name pairing
-described below and the download-URL fallback recorded in [download-fallback.md](download-fallback.md). Every
-number above was counted from the individual files' own output — 110 assertions inside `tests/` (105 of them able
-to run here), plus 4 in `src/components/fileBrowserLinks.test.cjs`, which earlier records folded into a single
-total. That is why they are stated separately instead of one round aggregate; no file in this repository sums to
-the "65" that appeared in review notes, and none of them should be quoted as a total without re-running.
+this fork (i18n plus per-request Graph calls), and `tests/` grew from 7 files to 21 — the newest,
+`tests/video-preview-lifecycle.test.mjs`, mounts the real preview with `react-test-renderer` and lets the
+effects run; the two before it, `tests/worker-deploy-config.test.mjs` and `tests/raw-download-fallback.test.mjs`,
+guard the Worker name pairing described below and the download-URL fallback recorded in
+[download-fallback.md](download-fallback.md). Every
+number above was counted from the individual files' own output — 156 assertions inside `tests/` (all of them
+able to run here once a build exists; 7 skip otherwise), plus 10 in
+`src/components/fileBrowserLinks.test.cjs`, which earlier records folded into a single total. That is why they
+are stated separately instead of one round aggregate; no file in this repository sums to the "65" that appeared
+in review notes, and none of them should be quoted as a total without re-running.
 `tests/smoke/worker-preview.mjs` is a fourth kind of check: not a `node:test` file and not counted above, it is
 the HTTP contract the `worker-smoke` workflow runs against a live `wrangler dev` on loopback.
 
@@ -81,6 +90,8 @@ Read from `package.json` and `pnpm-lock.yaml`, not from memory:
 | `@opennextjs/cloudflare` | 1.20.20 | `devDependencies`, exact (no caret) — `pnpm-lock.yaml:147` records `1.20.20(next@16.5.0)(wrangler@4.171.0)` |
 | `wrangler` | 4.171.0 | `devDependencies`, `^4.171.0` — resolves to `wrangler@4.171.0` in the lockfile |
 | `@opennextjs/aws` | 4.2.2 | transitive, via the adapter |
+| `react` / `react-dom` | 18.2.0 | `dependencies`, `^18.2.0` |
+| `react-test-renderer` | 18.2.0 | `devDependencies`, exact — the renderer version must track React's major/minor, which is why it is pinned rather than ranged; it exists so the preview's effects can be run without a DOM |
 
 The adapter's peer ranges at this version: `next ">=15.5.29 <16 || >=16.4.5"`, `wrangler "^4.148.0"`,
 `rclone.js "^0.6.6"` (optional). Next 16.5.0 satisfies the second alternative; wrangler 4.171.0 satisfies
@@ -173,7 +184,14 @@ The regression test asserts they stay absent: re-adding either would be a silent
 | `.dev.vars.example` | Local Worker env template: only `NEXTJS_ENV=development`. The real `.dev.vars` is git-ignored. |
 | `tests/next-config-worker-threads.test.mjs` | Static guard, run first in CI: evaluates `next.config.js` in a VM sandbox (no build, no child process), replays the pre-fix config from HEAD as a negative control, and asserts the workflow still builds under the recorded `NODE_OPTIONS`. |
 | `tests/worker-deploy-config.test.mjs` | Parses the real `wrangler.jsonc` with the repository's own TypeScript (`parseConfigFileTextToJson`, no new dependency) and fails if the Worker name and `WORKER_SELF_REFERENCE.service` ever drift apart again. Its negative controls are replayed in memory, so the guard is shown to reject them without editing the tree: one is the shape the pipeline log reports (top-level `name` overridden to the project name, stale `service` left behind), the other a simulated all-legacy config that is consistent with itself and wrong for this project. |
-| `.github/workflows/worker-smoke.yml` | Linux, read-only CI: that guard, then the committed `build:worker` → dry-run → `wrangler dev` → HTTP contract check. The build step carries `NODE_OPTIONS=--use-openssl-ca`, the flag the failing Workers Builds run had, so it fails the way that build did instead of passing quietly. |
+| `.github/workflows/worker-smoke.yml` | Linux, read-only CI: the build-config guard, then the player boundary (module graph, rendered preview, mounted lifecycle, FLV/caption lifecycles) and the vendored-stylesheet drift check, then the committed `build:worker` → dry-run → `wrangler dev` → HTTP contract check. The build step carries `NODE_OPTIONS=--use-openssl-ca`, the flag the failing Workers Builds run had, so it fails the way that build did instead of passing quietly. |
+| `tests/video-preview.test.mjs` | Renders the real `src/components/previews/VideoPreview.tsx` under Node and asserts what the player migration actually wired: the Video.js skin, the OneDrive stream and poster URLs, the aspect ratio, the vendor stylesheet link, the download/external-player buttons, and that no `<track>` leaks before a caption blob exists. It also renders `VideoSurface` with a settled engine on a non-FLV source and requires the native `src` to come back — the same invariant the lifecycle test drives through a real mount. Paths like `a+b&c#d 100%2F.mp4` are decoded once and re-encoded, so the query the player sends is the file's real name. It also fails if `plyr` reappears anywhere in the module graph. |
+| `tests/video-preview-lifecycle.test.mjs` | Mounts the real `VideoPreview` with `react-test-renderer@18.2.0` — the renderer matching the locked React 18 — and lets its effects run against a fake media element and a recording FLV engine. This is the only file that can catch the state bugs a render-to-string test cannot see: an FLV source switching to MP4 must never hand the element to the engine (nor resurrect the stale "Cannot preview" error), an engine that resolves after the source already changed must be ignored, a stream error must tear down in order and clear when the source recovers, unmount must detach, and a caption failure — a non-Blob body, a 404, a response landing after unmount — must leave no unhandled rejection and no leaked object URL. Two assertions cover the media element itself, so the engine double blanks the element it holds, exactly as `mpegts.js` does in `detachMediaElement` (`element.src = ''` then `removeAttribute('src')`): an FLV → MP4 switch must render the MP4 on a *different* node that still holds its `src` after the old player's teardown ran, and the deliberate negative control — the same surface and engine with no `key` — must end with that `src` blanked. Removing the key from `VideoPreview` fails only the first; removing the emulated blanking fails only the control. Mutating the `flv` gate back to the old unconditional engine makes exactly the FLV→MP4 assertion fail, so the file is not vacuous. |
+| `tests/flv-stream.test.mjs` | Drives `attachFlvStream` against a fake engine that records call order: create → listen for `error` → attach → load, and teardown in reverse on a stream error, on a thrown `load`, on a failed `attach`, and on unmount. A double teardown must not touch the element twice, and an unsupported engine must report before a player is ever created. |
+| `tests/subtitle-track.test.mjs` | Drives `loadSubtitleTrack` with a deferred transport: a caption blob becomes one object URL, a 404 resolves to no track instead of failing the preview, and a response that arrives after release creates nothing — the URL that no one could revoke is never made. |
+| `tests/vendor-assets.test.mjs` | Holds the vendored skin to the installed package: same SHA-256 as `node_modules/@videojs/react`, the Apache-2.0 licence alongside it, no `url()` or `@import` to resolve, the `@layer base` first line that Tailwind cannot process, the theme rules the skin is there to provide, and the `/vendor/*` immutable cache header. |
+| `scripts/vendor-assets.mjs` | Copies the pinned package's skin and licence into `public/vendor/videojs/react-<version>/`, and with `--check` reports drift with exit code 1 instead of writing. This is what makes the stylesheet reproducible without asking Next.js to run vendor CSS through PostCSS. |
+| `public/vendor/videojs/react-10.8.0/` | The pinned skin and licence, byte-identical to `@videojs/react@10.8.0`. Served as a plain stylesheet from `<Head>` because Next.js refuses global CSS imported from `node_modules` and PostCSS + Tailwind 3 rejects the file's `@layer base`. |
 | `tests/smoke/worker-preview.mjs` | The contract the workflow asserts over loopback: `/` and `/zh-CN/` as `text/html` with a matching `lang`, a real `/_next/static/*.js` taken from the served document, and `/api/?path=/` as a clean `503 setup-incomplete` JSON that echoes no secret. |
 | `.gitignore` | `/.open-next/`, `/.wrangler/`, `.dev.vars`, `cloudflare-env.d.ts`. |
 

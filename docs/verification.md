@@ -2,7 +2,7 @@
 
 > **Historical.** This record was made before the Next.js 16.5.0 migration and does not describe the current
 > tree: the build here produced 18/18 static pages and 7 test suites / 42 assertions, while the current tree
-> has 13 routes, 110 assertions across the 16 files under `tests/`, and 4 more in
+> has 13 routes, 156 assertions across the 21 files under `tests/`, and 10 more in
 > `src/components/fileBrowserLinks.test.cjs` (see
 > [cloudflare-workers.md](cloudflare-workers.md#current-local-checks)). Keep it for the reasoning and the
 > listed gaps, not for the numbers.
@@ -48,7 +48,7 @@ so no build artefact here is degraded by that restriction.
 | `pnpm --config.verify-deps-before-run=false lint` | `✔ No ESLint warnings or errors` (exit 0) |
 | `pnpm --config.verify-deps-before-run=false exec tsc --noEmit --incremental false` | exit 0, no diagnostics |
 | `node tests/build-artifact-ssr.test.mjs` | 5 tests, 5 pass — run against the real `.next` output |
-| `node tests/preview-client-boundary.test.mjs` | 4 tests, 4 pass |
+| `node tests/preview-client-boundary.test.mjs` | 4 tests, 4 pass (now 5 — the player migration added one) |
 | `node tests/i18n-locales.test.mjs` | 6 tests, 6 pass |
 | `node tests/frontend-render.test.mjs` | 6 tests, 6 pass |
 | `node tests/backend-compatibility.test.mjs` | 12 tests, 12 pass |
@@ -60,8 +60,9 @@ The production build was the one check that failed in the first phase and passed
 re-run as `node node_modules/next/dist/bin/next build` directly rather than through `pnpm build`, because
 pnpm's dependency check is what raises `ERR_PNPM_ABORTED_REMOVE_MODULES_DIR_NO_TTY` here; the command is
 the same build either way. `tests/build-artifact-ssr.test.mjs` then loaded
-`.next/server/pages/index.js` under Node and asserted it carries no synchronous `plyr` reference, which is
-the check that reproduces "Failed to collect page data for /" if the SSR boundary regresses.
+`.next/server/pages/index.js` under Node and asserted it carries no synchronous player reference
+(`plyr` when that test was written, `@videojs/react` since the player migration), which is the check
+that reproduces "Failed to collect page data for /" if the SSR boundary regresses.
 
 The plain `pnpm lint` / `pnpm exec tsc` forms fail *before* running the script, with
 `ERR_PNPM_ABORTED_REMOVE_MODULES_DIR_NO_TTY`: pnpm 8's dependency check rejects the lockfile written by
@@ -105,7 +106,7 @@ These were checked with file searches, not by running the app:
   `repeat(auto-fill, minmax(min(100%, 11rem), 1fr))`, so it reflows without a media query.
 - **Motion and contrast are honoured.** `prefers-reduced-motion` disables spinners and panel animation;
   `prefers-color-scheme: dark` redefines every surface token.
-- **No new debug output.** The only `console.log` in `src/` is `VideoPreview.tsx:44`, which is unchanged
+- **No new debug output.** The only `console.log` in `src/` is `VideoPreview.tsx:104`, which is unchanged
   from baseline `bc82aff` (verified with `git show HEAD:...`).
 
 ## Defects found earlier in this review (fixed in the i18n follow-up)
