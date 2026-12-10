@@ -96,8 +96,8 @@ node tests/i18n-locales.test.mjs       # 或者一次跑一个文件
 node src/components/fileBrowserLinks.test.cjs
 ```
 
-- `tests/` 下有 31 个套件，另有 `tests/smoke/worker-preview.mjs` —— 它不是套件，而是 Workers smoke workflow 对着 preview 跑的探针。
-- 一次跑全部：**共 230 条断言 —— 230 通过、0 失败、0 跳过**（Node 24.20.0，本机存在 `.next/` 时的读数；干净检出上 `build-artifact-ssr` 的 7 条会跳过，即 223 通过、7 跳过）。`src/components/fileBrowserLinks.test.cjs` 另有 **10/10**。按文件：audio-preview-events 11、api-errors 7、backend-compatibility 11、build-artifact-ssr 7、directory-error-state 9、directory-fetch-to-render 7、flv-stream 8、fontawesome-v3 3、frontend-render 6、graph-download-transport 6、headlessui-v2-usage 5、hooks-hydration 4、i18n-inlined-backend 5、i18n-locale-chain 18、i18n-locales 6、markdown-preview-renderers 3、navbar-hydration 1、next-config-worker-threads 8、oauth-setup 5、preview-client-boundary 5、raw-download-fallback 16、subtitle-track 6、system-theme 6、toolchain-lockfile 5、url-preview-open 7、vendor-assets 6、video-preview 11、video-preview-lifecycle 12、worker-deploy-config 7、worker-runtime-boundary 8、wrangler-spawn 11。
+- `tests/` 下有 32 个套件，另有 `tests/smoke/worker-preview.mjs` —— 它不是套件，而是 Workers smoke workflow 对着 preview 跑的探针。
+- 一次跑全部：**共 242 条断言 —— 242 通过、0 失败、0 跳过**（Node 24.20.0，本机存在 `.next/` 时的读数；干净检出上 `build-artifact-ssr` 的 7 条会跳过，即 235 通过、7 跳过）。`src/components/fileBrowserLinks.test.cjs` 另有 **10/10**。按文件：audio-preview-events 11、api-errors 7、backend-compatibility 11、build-artifact-ssr 7、directory-error-state 9、directory-fetch-to-render 7、flv-stream 8、fontawesome-v3 4、frontend-render 6、graph-download-transport 6、headlessui-v2-usage 5、hooks-hydration 4、i18n-inlined-backend 5、i18n-locale-chain 19、i18n-locales 6、markdown-preview-renderers 3、navbar-hydration 1、next-config-worker-threads 8、no-string-icons 2、oauth-setup 5、preview-client-boundary 5、raw-download-fallback 16、subtitle-track 6、system-theme 6、toolchain-lockfile 5、url-preview-open 7、vendor-assets 6、video-preview 19、video-preview-lifecycle 12、worker-deploy-config 7、worker-runtime-boundary 8、wrangler-spawn 11。
 - `pnpm exec tsc --noEmit` 退出码 0；`pnpm exec eslint .` 退出码 0，0 error 0 warning（配置文件已改为具名导出，不再是长期 warning）。
 - `pnpm build` 有过退出码 0 的记录：13 条页面路由，外加 16 个预渲染页面（8 种语言 × `404`/`500`）。在禁止 spawn 的主机上它会卡在类型检查阶段、报 `spawn EPERM`，一页都还没编译 —— 那是环境问题，不是仓库问题。
 
@@ -170,6 +170,10 @@ docs/                仓库内笔记，见「文档」一节
 - 播放器用 `next/dynamic`、`ssr: false` 加载：它的布局 hook 需要 DOM，而 `mpegts.js` 在模块作用域读 `window`。
 - **只有 `.flv` 走 `mpegts.js`**：浏览器不能原生播放 FLV，因此由 mpegts.js 接手同一个 `<video>` 元素（此时播放器拿不到 `src`，元素归 demuxer 所有），播放器读的仍是该元素抛出的媒体事件。判定只看扩展名（`getExtension(file.name) === 'flv'`），`.ts` / MPEG-TS 等格式不经过它。失败按 URL 记录，旧文件留下的结论不会盖住后来能播的流。
 - 字幕是 blob URL；`<track>` 以 URL 为 `key`，文件一换，浏览器就会重新加载字幕。
+- **播放窗口的宽高比取自真实解码尺寸**：OneDrive 的 item 一般不带 `video` facet，首屏先按 16:9 兜底；`<video>` 抛出 `loadedmetadata` 后改用 `videoWidth / videoHeight` 覆盖这个兜底值。切换文件时组件按 URL 重新挂载，上一个文件的比例不会带到下一个文件。
+- **画面填满窗口并居中**：`public/vendor` 里的皮肤用 `@layer` + `:where(.media-skin) video`（specificity `(0,0,1)`），会被 Tailwind preflight 的 `img, video { height: auto }` 盖掉，画面于是塌到顶部，超高比例还会溢出被裁。修正写在 `src/styles/globals.css`：unlayered 的 `.media-skin.media-container video`（`(0,2,1)`、`height: 100%`）压过 preflight，没有 `!important`，vendor 文件保持字节一致。
+- **圆角只属于窗口**：窗口（`.media-container`）保留 28px 圆角并 `overflow: clip`，画面（`video`）`border-radius: 0`，所以视频内容本身不会被切圆角。
+- **竖屏有高度上限**：竖直比例（宽 < 高）的窗口加 70vh 上限，宽度按比例收窄并水平居中（`maxWidth: calc(<ratio> * 70vh)` + `max-height: 70vh` + `margin-inline: auto`）；横屏不吃这个上限，21:9、16:9、4:3 仍铺满父级宽度。
 
 ## 文档
 

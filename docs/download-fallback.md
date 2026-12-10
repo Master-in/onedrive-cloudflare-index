@@ -109,7 +109,7 @@ form is the fallback there.
 | worker-deploy-config | 7 |
 | worker-runtime-boundary | 8 |
 | wrangler-spawn | 11 |
-| **total** | **230 assertions: 230 pass, 0 fail, 0 skipped after a build; 7 skip on a clean checkout** |
+| **total** | **242 assertions: 242 pass, 0 fail, 0 skipped after a build; 7 skip on a clean checkout** |
 
 The 7 build-artifact assertions need a completed local build to inspect. They are counted as skipped when no
 build is present, never as passing.

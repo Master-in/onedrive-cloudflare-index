@@ -1,6 +1,6 @@
 import type { OdFileObject } from '../../types'
 
-import { FC, useCallback, useEffect, useRef, useState } from 'react'
+import { type SyntheticEvent, FC, useCallback, useEffect, useRef, useState } from 'react'
 import { useRouter } from 'next/router'
 import Head from 'next/head'
 import { useTranslation } from 'next-i18next'
@@ -53,6 +53,27 @@ export const VideoSurface: FC<{
   const videoRef = useRef<HTMLVideoElement | null>(null)
   const engine = flv ? mpegts : undefined
 
+  // The OneDrive item usually carries no video facet, so the first paint falls back to 16:9. The
+  // media element's own metadata is the authority once it arrives, and the caller keys this
+  // surface by URL, so a ratio measured for one file can never leak into the next one.
+  const [measuredSize, setMeasuredSize] = useState<{ width: number; height: number } | null>(null)
+  const handleLoadedMetadata = (event: SyntheticEvent<HTMLVideoElement>) => {
+    const { videoWidth, videoHeight } = event.currentTarget
+    if (videoWidth > 0 && videoHeight > 0) setMeasuredSize({ width: videoWidth, height: videoHeight })
+  }
+
+  const frameWidth = measuredSize?.width ?? width
+  const frameHeight = measuredSize?.height ?? height
+  const ratio = ratioOf(frameWidth, frameHeight)
+  // A portrait frame would otherwise be as tall as the parent is wide, so its width is capped at
+  // ratio × 70vh: that is exactly the width whose aspect-ratio height is 70vh. Landscape frames
+  // keep the full parent width, so 21:9, 16:9 and 4:3 lay out exactly as before.
+  const portrait =
+    !!frameWidth && !!frameHeight && frameWidth > 0 && frameHeight > 0 && frameWidth < frameHeight
+  const frameStyle = portrait
+    ? { aspectRatio: ratio, maxWidth: `calc(${ratio} * 70vh)` }
+    : { aspectRatio: ratio }
+
   // FLV cannot be played natively: mpegts.js feeds the very same <video> element, and the
   // Video.js player reads the media events it emits. Without a src the player leaves the
   // element alone, which is what lets the engine own it. StrictMode runs this effect twice,
@@ -67,8 +88,13 @@ export const VideoSurface: FC<{
 
   return (
     <VideoPlayer poster={thumbnail} title={videoName}>
-      <VideoSkin style={{ aspectRatio: ratioOf(width, height) }}>
-        <Video ref={videoRef} src={engine ? undefined : videoUrl} playsInline>
+      <VideoSkin className={portrait ? 'media-container--portrait' : undefined} style={frameStyle}>
+        <Video
+          ref={videoRef}
+          src={engine ? undefined : videoUrl}
+          playsInline
+          onLoadedMetadata={handleLoadedMetadata}
+        >
           {/* A key forces the browser to reload the track when the blob URL changes. */}
           {subtitleSrc ? (
             <track key={subtitleSrc} kind="captions" label={videoName} src={subtitleSrc} default />

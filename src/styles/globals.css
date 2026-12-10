@@ -162,3 +162,33 @@ a.mi-search-result:hover { background: var(--mi-surface-variant); }
 @media (prefers-reduced-motion: reduce) {
   .mi-shell .animate-spin, .mi-dialog .animate-spin, .mi-shell .animate-pulse { animation: none; }
 }
+
+/*
+ * Video.js 10 skin corrections.
+ *
+ * The vendored skin (public/vendor/videojs/react-10.8.0/skin.css) stays byte-identical to the
+ * package, so every visual fix lives here. That skin wraps its rules in @layer base, and Tailwind
+ * preflight lands in the same layer; unlayered rules such as this one outrank layered rules, and
+ * the (0,2,1) selector also outranks both :where(.media-skin) video and preflight's img, video
+ * without an !important. height: 100% makes a 16:9 box hold a 21:9 picture centred: object-fit
+ * contains the picture, and object-position splits the remaining space evenly above and below.
+ * The frame (video) is square-cornered; the window (.media-container, 28px via
+ * --media-video-border-radius) keeps its radius and clips the frame.
+ */
+.media-skin.media-container video {
+  height: 100%;
+  border-radius: 0;
+  object-fit: contain;
+  object-position: center;
+}
+
+/*
+ * Portrait frames get a height ceiling. VideoSurface sets their inline max-width to ratio × 70vh,
+ * which is the width whose aspect-ratio height is exactly 70vh; this rule also makes that a hard
+ * max-height and centres the narrowed window, keeping its 28px radius. Landscape frames never get
+ * the class, so 21:9, 16:9 and 4:3 keep the full parent width and their previous height.
+ */
+.media-skin.media-container.media-container--portrait {
+  max-height: 70vh;
+  margin-inline: auto;
+}

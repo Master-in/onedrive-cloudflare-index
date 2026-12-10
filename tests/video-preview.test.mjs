@@ -256,6 +256,131 @@ test('the aspect ratio comes from the file metadata', async () => {
   assert.equal(skin(noMeta).props.style.aspectRatio, '16 / 9')
 })
 
+test('the media metadata replaces the guessed box, and unusable metadata cannot', async () => {
+  const tree = render(movieFile('wide.mp4'), '/dir/wide.mp4')
+  await settle()
+  assert.equal(skin(tree).props.style.aspectRatio, '1920 / 1080', 'the facet is the first-paint guess')
+
+  act(() => {
+    video(tree).props.onLoadedMetadata({ currentTarget: { videoWidth: 1276, videoHeight: 528 } })
+  })
+  assert.equal(
+    skin(tree).props.style.aspectRatio,
+    '1276 / 528',
+    'the element reports what it decoded, which beats a stale facet'
+  )
+
+  act(() => {
+    video(tree).props.onLoadedMetadata({ currentTarget: { videoWidth: 0, videoHeight: 528 } })
+  })
+  assert.equal(
+    skin(tree).props.style.aspectRatio,
+    '1276 / 528',
+    'a dimension that is not a usable pixel count must not erase the measured ratio'
+  )
+})
+
+test('the missing-facet path starts at 16:9 and adopts the element metadata', async () => {
+  const tree = render(movieFile('nometa.mp4', { video: undefined }), '/dir/nometa.mp4')
+  await settle()
+  assert.equal(skin(tree).props.style.aspectRatio, '16 / 9')
+
+  act(() => {
+    video(tree).props.onLoadedMetadata({ currentTarget: { videoWidth: 1276, videoHeight: 528 } })
+  })
+  assert.equal(skin(tree).props.style.aspectRatio, '1276 / 528')
+})
+
+test('the global override pins the frame to the window without !important', async () => {
+  const globals = readFileSync(fileURLToPath(new URL('../src/styles/globals.css', import.meta.url)), 'utf8')
+  const rule = /\.media-skin\.media-container video\s*\{([^}]*)\}/.exec(globals)
+  assert.ok(rule, 'globals.css must own the video frame override')
+  assert.match(rule[1], /height:\s*100%/, 'the frame fills the window height; preflight height:auto is what collapsed it')
+  assert.match(rule[1], /border-radius:\s*0/, 'only the window may be rounded')
+  assert.match(rule[1], /object-fit:\s*contain/)
+  assert.match(rule[1], /object-position:\s*center/)
+  assert.doesNotMatch(rule[1], /!important/, 'layers plus specificity settle this without an escape hatch')
+
+  const skinCss = readFileSync(
+    fileURLToPath(new URL('../public/vendor/videojs/react-10.8.0/skin.css', import.meta.url)),
+    'utf8'
+  )
+  assert.match(
+    skinCss,
+    /--media-video-border-radius:\s*var\(--media-border-radius, 28px\)/,
+    'the window keeps the 28px radius from the vendored skin'
+  )
+  assert.match(
+    skinCss,
+    /:where\(\.media-skin\) video \{[^}]*border-radius: inherit/,
+    'the vendored skin still inherits; the override, not the vendor file, squares the frame'
+  )
+})
+test('a portrait frame is capped to 70vh and centred by its own ratio', async () => {
+  const tree = render(
+    movieFile('portrait.mp4', { video: { width: 1080, height: 1920, duration: 60 } }),
+    '/dir/portrait.mp4'
+  )
+  await settle()
+  const frame = skin(tree)
+  assert.equal(frame.props.style.aspectRatio, '1080 / 1920')
+  assert.equal(
+    frame.props.style.maxWidth,
+    'calc(1080 / 1920 * 70vh)',
+    'the width cap is the 70vh height cap multiplied by the frame ratio'
+  )
+  assert.ok(classOf(frame).includes('media-container--portrait'), 'only portrait frames get the ceiling')
+})
+
+test('portrait metadata measured after paint caps the frame too', async () => {
+  const tree = render(movieFile('nometa-portrait.mp4', { video: undefined }), '/dir/nometa-portrait.mp4')
+  await settle()
+  assert.equal(skin(tree).props.style.maxWidth, undefined, 'an unknown frame must not guess a cap')
+
+  act(() => {
+    video(tree).props.onLoadedMetadata({ currentTarget: { videoWidth: 720, videoHeight: 1280 } })
+  })
+  const frame = skin(tree)
+  assert.equal(frame.props.style.aspectRatio, '720 / 1280')
+  assert.equal(frame.props.style.maxWidth, 'calc(720 / 1280 * 70vh)')
+  assert.ok(classOf(frame).includes('media-container--portrait'))
+})
+
+test('landscape frames keep the full-width layout', async () => {
+  for (const [width, height] of [
+    [1276, 528],
+    [1920, 1080],
+    [1024, 768],
+  ]) {
+    const tree = render(
+      movieFile(`${width}x${height}.mp4`, { video: { width, height, duration: 60 } }),
+      `/dir/${width}x${height}.mp4`
+    )
+    await settle()
+    const frame = skin(tree)
+    assert.equal(frame.props.style.aspectRatio, `${width} / ${height}`)
+    assert.equal(frame.props.style.maxWidth, undefined, '21:9, 16:9 and 4:3 must not be narrowed')
+    assert.ok(!classOf(frame).includes('media-container--portrait'))
+  }
+})
+
+test('unusable dimensions never produce a broken calc', async () => {
+  const tree = render(movieFile('bad.mp4', { video: { width: 0, height: -5 } }), '/dir/bad.mp4')
+  await settle()
+  const frame = skin(tree)
+  assert.equal(frame.props.style.aspectRatio, '16 / 9')
+  assert.equal(frame.props.style.maxWidth, undefined)
+  assert.ok(!classOf(frame).includes('media-container--portrait'))
+})
+
+test('the global CSS holds the height ceiling and horizontal centring', async () => {
+  const globals = readFileSync(fileURLToPath(new URL('../src/styles/globals.css', import.meta.url)), 'utf8')
+  const rule = /\.media-skin\.media-container\.media-container--portrait\s*\{([^}]*)\}/.exec(globals)
+  assert.ok(rule, 'globals.css must own the portrait ceiling')
+  assert.match(rule[1], /max-height:\s*70vh/, 'the ceiling must be a hard max-height, not only a width hint')
+  assert.match(rule[1], /margin-inline:\s*auto/, 'a narrowed window must be horizontally centred')
+  assert.doesNotMatch(rule[1], /!important/, 'no escape hatch is needed for this')
+})
 test('a name with a space, a plus, an ampersand and a hash survives intact', async () => {
   const name = 'a+b&c#d 100%2F.mp4'
   const asPath = '/' + ['dir', name].map(encodeURIComponent).join('/')
