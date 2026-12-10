@@ -1,7 +1,6 @@
 import type { OdFileObject } from '../../types'
-import { FC, useEffect, useRef, useState } from 'react'
+import { FC, useState } from 'react'
 
-import ReactAudioPlayer from 'react-audio-player'
 import { FontAwesomeIcon } from '@fortawesome/react-fontawesome'
 import { useTranslation } from 'next-i18next'
 import { useRouter } from 'next/router'
@@ -24,32 +23,15 @@ const AudioPreview: FC<{ file: OdFileObject }> = ({ file }) => {
   const { asPath } = useRouter()
   const hashedToken = getStoredToken(asPath)
 
-  const rapRef = useRef<ReactAudioPlayer>(null)
   const [playerStatus, setPlayerStatus] = useState(PlayerState.Loading)
-  const [playerVolume, setPlayerVolume] = useState(1)
 
   // Render audio thumbnail, and also check for broken thumbnails
   const thumbnail = `/api/thumbnail/?path=${asPath}&size=medium${hashedToken ? `&odpt=${hashedToken}` : ''}`
   const [brokenThumbnail, setBrokenThumbnail] = useState(false)
 
-  useEffect(() => {
-    // Manually get the HTML audio element and set onplaying event.
-    // - As the default event callbacks provided by the React component does not guarantee playing state to be set
-    // - properly when the user seeks through the timeline or the audio is buffered.
-    const rap = rapRef.current?.audioEl.current
-    if (rap) {
-      rap.oncanplay = () => setPlayerStatus(PlayerState.Ready)
-      rap.onended = () => setPlayerStatus(PlayerState.Paused)
-      rap.onpause = () => setPlayerStatus(PlayerState.Paused)
-      rap.onplay = () => setPlayerStatus(PlayerState.Playing)
-      rap.onplaying = () => setPlayerStatus(PlayerState.Playing)
-      rap.onseeking = () => setPlayerStatus(PlayerState.Loading)
-      rap.onwaiting = () => setPlayerStatus(PlayerState.Loading)
-      rap.onerror = () => setPlayerStatus(PlayerState.Paused)
-      rap.onvolumechange = () => setPlayerVolume(rap.volume)
-    }
-  }, [])
-
+  // Status is driven by the media events below rather than by a wrapper component's callbacks:
+  // only the element itself reports buffering (waiting/seeking) and recovery (playing), which is
+  // what keeps the spinner honest while the user seeks.
   return (
     <>
       <PreviewContainer>
@@ -94,13 +76,19 @@ const AudioPreview: FC<{ file: OdFileObject }> = ({ file }) => {
               </div>
             </div>
 
-            <ReactAudioPlayer
+            <audio
               className="h-11 w-full"
               src={`/api/raw/?path=${asPath}${hashedToken ? `&odpt=${hashedToken}` : ''}`}
-              ref={rapRef}
               controls
               preload="auto"
-              volume={playerVolume}
+              onCanPlay={() => setPlayerStatus(PlayerState.Ready)}
+              onEnded={() => setPlayerStatus(PlayerState.Paused)}
+              onPause={() => setPlayerStatus(PlayerState.Paused)}
+              onPlay={() => setPlayerStatus(PlayerState.Playing)}
+              onPlaying={() => setPlayerStatus(PlayerState.Playing)}
+              onSeeking={() => setPlayerStatus(PlayerState.Loading)}
+              onWaiting={() => setPlayerStatus(PlayerState.Loading)}
+              onError={() => setPlayerStatus(PlayerState.Paused)}
             />
           </div>
         </div>

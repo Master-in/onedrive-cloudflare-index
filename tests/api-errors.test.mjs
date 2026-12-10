@@ -2,6 +2,8 @@ import { beforeEach, test } from 'node:test'
 import assert from 'node:assert/strict'
 import { registerHooks } from 'node:module'
 
+import './helpers/typescriptLoader.mjs'
+
 // Offline reproduction of the reported symptom: a directory request whose token store is
 // missing or unreachable used to throw out of the handler, so Next answered with its own
 // HTML error page (statusCode 500) instead of JSON. Every data route must now answer JSON.

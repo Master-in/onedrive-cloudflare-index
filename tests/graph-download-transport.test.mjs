@@ -3,6 +3,8 @@ import assert from 'node:assert/strict'
 import { registerHooks } from 'node:module'
 import { createServer } from 'node:http'
 
+import './helpers/typescriptLoader.mjs'
+
 // The resolver's transport behaviour, observed on a real socket instead of a Response
 // double: the resolver must not follow the redirect it receives, the body of that answer
 // must not be streamed into this runtime, and the bearer token must only ever reach the

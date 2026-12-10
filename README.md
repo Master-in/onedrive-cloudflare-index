@@ -39,7 +39,7 @@
 ## 环境要求
 
 - **Node.js** `>= 22.12.0`（`engines` 声明）。`.nvmrc` 锁在 `24.20.0`，即下文各项检查实际使用的版本。
-- **pnpm** `8.15.9`（`packageManager`）。`.npmrc` 设了 `strict-peer-dependencies=false`，因为 Next.js 16 的 peer 依赖图与上游若干包在传递 peer 上确实对不上。
+- **pnpm** `10.18.0`（`packageManager`，锁文件为 `lockfileVersion: 9.0`）。`.npmrc` 设了 `strict-peer-dependencies=false`（Next.js 16 的 peer 依赖图与上游若干包在传递 peer 上确实对不上）和 `node-linker=hoisted`；补丁依赖登记在 `pnpm-workspace.yaml`（pnpm 10 不再读 `package.json` 的 `pnpm` 字段），原因见 [docs/cloudflare-workers.md](docs/cloudflare-workers.md#toolchain-migration-pnpm-8-to-pnpm-10-lockfile-v6-to-v9)。安装时只运行该文件白名单里的 `esbuild` / `workerd` 生命周期脚本（各自 `node install.js` 负责校验/修复原生二进制），其余候选脚本被显式列入忽略项，逐包理由写在文件注释里。
 - 项目自身不需要数据库，但 OAuth 令牌存储需要一个 Redis 实例（`REDIS_URL`）：
   - **必须是 TCP/TLS 形式的连接串**（例如 Upstash 的 `rediss://…:6379`），不能用 HTTP REST 端点 —— `ioredis` 说的是 Redis 协议，不是 REST。
   - 令牌库**每个存储操作开一条连接、用完立即释放**，没有连接池。Worker isolate 会被多个请求复用，而一个请求创建的 I/O 对象不能交给另一个请求使用（`Cannot perform I/O on behalf of a different request`），缓存的客户端只会把死掉的 socket 递给下一个请求。代价是每次读写多一次 TCP/TLS 握手 —— 这是 Workers 上的既定取舍，不是遗漏。批量化留在单个操作内部：一次 `MGET`，或一次 `MULTI`。
@@ -89,17 +89,17 @@ pnpm dev          # http://localhost:3000
 测试套件都是普通 Node 脚本，没有测试框架：
 
 ```bash
-node --test tests/                     # 主机允许 spawn 时，一次跑全部套件
+node --test "tests/*.test.mjs"         # 主机允许 spawn 时，一次跑全部套件；目录形式在 Node 24 会被当成文件而报 MODULE_NOT_FOUND
 node tests/i18n-locales.test.mjs       # 或者一次跑一个文件
 node src/components/fileBrowserLinks.test.cjs
 ```
 
-- `tests/` 下有 21 个套件，另有 `tests/smoke/worker-preview.mjs` —— 它不是套件，而是 Workers smoke workflow 对着 preview 跑的探针。
-- 一次跑一个文件：**共 156 条断言 —— 149 通过、0 失败、7 跳过**（Node 24.20.0，本机没有 `.next/` 时的读数）。`src/components/fileBrowserLinks.test.cjs` 另有 **10/10**。按文件：api-errors 7、backend-compatibility 11、build-artifact-ssr 7、directory-error-state 9、directory-fetch-to-render 7、flv-stream 8、frontend-render 6、graph-download-transport 6、hooks-hydration 4、i18n-locales 6、navbar-hydration 1、next-config-worker-threads 8、oauth-setup 5、preview-client-boundary 5、raw-download-fallback 16、subtitle-track 6、vendor-assets 6、video-preview 11、video-preview-lifecycle 12、worker-deploy-config 7、worker-runtime-boundary 8。
-- `pnpm exec tsc --noEmit` 退出码 0；`pnpm exec eslint .` 退出码 0，带一条长期存在的 warning（`eslint.config.mjs` 的 `import/no-anonymous-default-export`）。
+- `tests/` 下有 27 个套件，另有 `tests/smoke/worker-preview.mjs` —— 它不是套件，而是 Workers smoke workflow 对着 preview 跑的探针。
+- 一次跑全部：**共 213 条断言 —— 213 通过、0 失败、0 跳过**（Node 24.20.0，本机存在 `.next/` 时的读数；干净检出上 `build-artifact-ssr` 的 7 条会跳过，即 206 通过、7 跳过）。`src/components/fileBrowserLinks.test.cjs` 另有 **10/10**。按文件：audio-preview-events 11、api-errors 7、backend-compatibility 11、build-artifact-ssr 7、directory-error-state 9、directory-fetch-to-render 7、flv-stream 8、frontend-render 6、graph-download-transport 6、hooks-hydration 4、i18n-inlined-backend 5、i18n-locale-chain 18、i18n-locales 6、navbar-hydration 1、next-config-worker-threads 8、oauth-setup 5、preview-client-boundary 5、raw-download-fallback 16、subtitle-track 6、toolchain-lockfile 5、url-preview-open 7、vendor-assets 6、video-preview 11、video-preview-lifecycle 12、worker-deploy-config 7、worker-runtime-boundary 8、wrangler-spawn 11。
+- `pnpm exec tsc --noEmit` 退出码 0；`pnpm exec eslint .` 退出码 0，0 error 0 warning（配置文件已改为具名导出，不再是长期 warning）。
 - `pnpm build` 有过退出码 0 的记录：13 条页面路由，外加 16 个预渲染页面（8 种语言 × `404`/`500`）。在禁止 spawn 的主机上它会卡在类型检查阶段、报 `spawn EPERM`，一页都还没编译 —— 那是环境问题，不是仓库问题。
 
-`build-artifact-ssr` 会读 `.next/`，所以要在构建之后跑。`node --test tests/` 需要主机允许 spawn；不允许时它在跑任何断言之前就失败，此时「逐文件跑」才是真实结果。
+`build-artifact-ssr` 会读 `.next/`，所以要在构建之后跑。`node --test "tests/*.test.mjs"` 需要主机允许 spawn（目录形式 `node --test tests/` 在 Node 24 会被当成文件而报 `MODULE_NOT_FOUND`）；不允许时它在跑任何断言之前就失败，此时「逐文件跑」才是真实结果。
 
 ## 部署到 Cloudflare Workers
 
@@ -123,7 +123,7 @@ pnpm run deploy         # 上传
 
 **Worker 名字要写两处。** 顶层 `name` 与 `WORKER_SELF_REFERENCE.service` 必须一致：Worker 通过这个绑定调用自己，用于按需再验证与 ISR。Workers Builds 只会按项目设置改写顶层 `name`，自引用若还留在旧名字上，版本就会在 API 处以 `10143` 失败。已提交的配置里两处都是 `onedrive`。
 
-**这条路的真实进度。** 真实的 Cloudflare 流水线跑过 `pnpm run build:worker`：编译成功、保存了 Worker、上传了 314 个静态资源（`Total Upload: 12732.14 KiB`），随后 API 因自引用仍写着 `onedrive-vercel-index` 而以 `10143` 拒绝了该版本。名字之后已修正，但**那次改动以来没有任何新的运行记录**，所以这里不声称存在线上部署。另外，OpenNext 在 Windows 上支持不完整 —— 本地产物需要临时的、未提交的脚手架，那次运行已明确记为*不等价于* `pnpm preview`。这条路请用 Linux、WSL 或 CI。
+**这条路的真实进度。** 真实的 Cloudflare 流水线跑过 `pnpm run build:worker`：编译成功、保存了 Worker、上传了 314 个静态资源（`Total Upload: 12732.14 KiB`），随后 API 因自引用仍写着 `onedrive-vercel-index` 而以 `10143` 拒绝了该版本。名字之后已修正，但**那次改动以来没有任何新的运行记录**，所以这里不声称存在线上部署。另外，OpenNext 在 Windows 上支持不完整：早先一次本地产物靠临时的、未提交的脚手架才跑通，那个结果已明确记为*不等价于* `pnpm preview`。在 `node-linker=hoisted` 且把 `TEMP`/`TMP`/`TMPDIR` 指到工作区内之后，`pnpm run build:worker` 已能原样跑通（只剩 OpenNext 自己的 Windows WARN）。这条路仍以 Linux、WSL 或 CI 的产物为准。
 
 细节（每次运行证明了什么、哪些还需要真实账号、环境变量在构建期与运行期如何切分、为什么不用 `next-on-pages`）见 [docs/cloudflare-workers.md](docs/cloudflare-workers.md)。
 

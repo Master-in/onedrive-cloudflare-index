@@ -1,0 +1,96 @@
+diff --git a/dist/commonjs/createClient/node.js b/dist/commonjs/createClient/node.js
+--- a/dist/commonjs/createClient/node.js
++++ b/dist/commonjs/createClient/node.js
+@@ -19,7 +19,23 @@
+ require("core-js/modules/es.promise.js");
+ var _defineProperty2 = _interopRequireDefault(require("@babel/runtime/helpers/defineProperty"));
+ var _i18next = _interopRequireDefault(require("i18next"));
+-var _i18nextFsBackend = _interopRequireDefault(require("i18next-fs-backend"));
++// Patched: `i18next-fs-backend` reads locale files through `node:fs` and carries an `eval` for `.js`
++// locale files. This app always supplies its own backend (src/utils/i18nConfig.ts), and Next traced
++// the package into the Worker bundle, where esbuild inlined that eval and warned about it. Keep the
++// fallback backend a no-op that answers i18next's callbacks instead.
++var _i18nextFsBackend = {
++  "default": {
++    type: "backend",
++    init: function () {
++      var callback = arguments[arguments.length - 1];
++      if (typeof callback === "function") callback(null);
++    },
++    read: function () {
++      var callback = arguments[arguments.length - 1];
++      if (typeof callback === "function") callback(null);
++    },
++  },
++};
+ function ownKeys(object, enumerableOnly) { var keys = Object.keys(object); if (Object.getOwnPropertySymbols) { var symbols = Object.getOwnPropertySymbols(object); enumerableOnly && (symbols = symbols.filter(function (sym) { return Object.getOwnPropertyDescriptor(object, sym).enumerable; })), keys.push.apply(keys, symbols); } return keys; }
+ function _objectSpread(target) { for (var i = 1; i < arguments.length; i++) { var source = null != arguments[i] ? arguments[i] : {}; i % 2 ? ownKeys(Object(source), !0).forEach(function (key) { (0, _defineProperty2["default"])(target, key, source[key]); }) : Object.getOwnPropertyDescriptors ? Object.defineProperties(target, Object.getOwnPropertyDescriptors(source)) : ownKeys(Object(source)).forEach(function (key) { Object.defineProperty(target, key, Object.getOwnPropertyDescriptor(source, key)); }); } return target; }
+ var globalInstance;
+@@ -60,4 +76,4 @@
+ };
+ exports["default"] = _default;
+ module.exports = exports.default;
+-module.exports.default = exports.default;
++module.exports.default = exports.default;
+diff --git a/dist/es/createClient/node.js b/dist/es/createClient/node.js
+--- a/dist/es/createClient/node.js
++++ b/dist/es/createClient/node.js
+@@ -1,5 +1,19 @@
+ import i18n from 'i18next';
+-import i18nextFSBackend from 'i18next-fs-backend';
++// Patched: `i18next-fs-backend` reads locale files through `node:fs` and carries an `eval` for `.js`
++// locale files. This app always supplies its own backend (src/utils/i18nConfig.ts), and Next traced
++// the package into the Worker bundle, where esbuild inlined that eval and warned about it. Keep the
++// fallback backend a no-op that answers i18next's callbacks instead.
++const i18nextFSBackend = {
++  type: 'backend',
++  init: (...args) => {
++    const callback = args[args.length - 1];
++    if (typeof callback === 'function') callback(null);
++  },
++  read: (...args) => {
++    const callback = args[args.length - 1];
++    if (typeof callback === 'function') callback(null);
++  },
++};
+ let globalInstance;
+ export default (config => {
+   if (config.ns === undefined) config.ns = [];
+@@ -31,4 +45,4 @@
+     i18n: instance,
+     initPromise
+   };
+-});
++});
+diff --git a/dist/esm/createClient/node.js b/dist/esm/createClient/node.js
+--- a/dist/esm/createClient/node.js
++++ b/dist/esm/createClient/node.js
+@@ -2,7 +2,21 @@
+ function ownKeys(object, enumerableOnly) { var keys = Object.keys(object); if (Object.getOwnPropertySymbols) { var symbols = Object.getOwnPropertySymbols(object); enumerableOnly && (symbols = symbols.filter(function (sym) { return Object.getOwnPropertyDescriptor(object, sym).enumerable; })), keys.push.apply(keys, symbols); } return keys; }
+ function _objectSpread(target) { for (var i = 1; i < arguments.length; i++) { var source = null != arguments[i] ? arguments[i] : {}; i % 2 ? ownKeys(Object(source), !0).forEach(function (key) { _defineProperty(target, key, source[key]); }) : Object.getOwnPropertyDescriptors ? Object.defineProperties(target, Object.getOwnPropertyDescriptors(source)) : ownKeys(Object(source)).forEach(function (key) { Object.defineProperty(target, key, Object.getOwnPropertyDescriptor(source, key)); }); } return target; }
+ import i18n from 'i18next';
+-import i18nextFSBackend from 'i18next-fs-backend';
++// Patched: `i18next-fs-backend` reads locale files through `node:fs` and carries an `eval` for `.js`
++// locale files. This app always supplies its own backend (src/utils/i18nConfig.ts), and Next traced
++// the package into the Worker bundle, where esbuild inlined that eval and warned about it. Keep the
++// fallback backend a no-op that answers i18next's callbacks instead.
++const i18nextFSBackend = {
++  type: 'backend',
++  init: (...args) => {
++    const callback = args[args.length - 1];
++    if (typeof callback === 'function') callback(null);
++  },
++  read: (...args) => {
++    const callback = args[args.length - 1];
++    if (typeof callback === 'function') callback(null);
++  },
++};
+ var globalInstance;
+ export default (function (config) {
+   if (config.ns === undefined) config.ns = [];
+@@ -38,4 +52,4 @@
+     i18n: instance,
+     initPromise: initPromise
+   };
+-});
++});

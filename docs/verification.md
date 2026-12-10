@@ -2,8 +2,9 @@
 
 > **Historical.** This record was made before the Next.js 16.5.0 migration and does not describe the current
 > tree: the build here produced 18/18 static pages and 7 test suites / 42 assertions, while the current tree
-> has 13 routes, 156 assertions across the 21 files under `tests/`, and 10 more in
-> `src/components/fileBrowserLinks.test.cjs` (see
+> has 13 routes, 213 assertions across the 27 files under `tests/`, and 10 more in
+> `src/components/fileBrowserLinks.test.cjs`; the toolchain has also moved from pnpm 8.15.9 / lockfile v6 to
+> pnpm 10.18.0 / lockfile v9 since this run (see
 > [cloudflare-workers.md](cloudflare-workers.md#current-local-checks)). Keep it for the reasoning and the
 > listed gaps, not for the numbers.
 
@@ -142,6 +143,8 @@ These were checked with file searches, not by running the app:
 | i18n rendering in each of the 8 languages | `tests/i18n-locales.test.mjs` resolves every shipped string through a real i18next instance built on the actual catalog files, including plural categories and interpolation — but it checks the translation output, not the painted page. | Run the app with `?lng=zh-CN` etc. and read the group headings and the wizard. |
 
 ## Reproducing this record
+
+These are the commands as this record ran them. The current toolchain is pnpm 10.18.0 with a v9 lockfile, so on a clean machine plain `pnpm install --frozen-lockfile` and `pnpm run lint` / `pnpm exec tsc --noEmit` work without the `--config.verify-deps-before-run=false` workaround that pnpm 8 needed here. Note the current install no longer passes `--ignore-scripts`: `pnpm-workspace.yaml` lists `esbuild` and `workerd` as the only lifecycle scripts that may run (their postinstall verifies the native binaries) and records the rest, which only print banners, under `ignoredBuiltDependencies`. The historical commands below keep the flag as the record actually ran it.
 
 ```bash
 export npm_config_cache="$TEMP/npm-cache-dsh"

@@ -2,6 +2,8 @@ import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { registerHooks } from 'node:module'
 
+import './helpers/typescriptLoader.mjs'
+
 // A workers isolate evaluates the bundle once, before the first request and before the
 // deployment's secrets exist: the Cloudflare process shim reports an empty env object at
 // that point. So importing a data route has to stay a pure module definition - no socket,

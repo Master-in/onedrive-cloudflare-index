@@ -1,0 +1,126 @@
+diff --git a/dist/cli/commands/utils/run-wrangler.js b/dist/cli/commands/utils/run-wrangler.js
+--- a/dist/cli/commands/utils/run-wrangler.js
++++ b/dist/cli/commands/utils/run-wrangler.js
+@@ -1,45 +1,12 @@
+ import { spawnSync } from "node:child_process";
+-import { readFileSync } from "node:fs";
++import { existsSync } from "node:fs";
++import { createRequire } from "node:module";
+ import path from "node:path";
+-import { compareSemver } from "@opennextjs/aws/build/helper.js";
+-/**
+- * Checks the package.json `packageManager` field to determine whether yarn modern is used.
+- *
+- * @param options Build options.
+- * @returns Whether yarn modern is used.
+- */
+-function isYarnModern(monorepoRoot) {
+-    const packageJson = JSON.parse(readFileSync(path.join(monorepoRoot, "package.json"), "utf-8"));
+-    if (!packageJson.packageManager?.startsWith("yarn"))
+-        return false;
+-    const [, version] = packageJson.packageManager.split("@");
+-    return version ? compareSemver(version, ">=", "4.0.0") : false;
+-}
+-/**
+- * Prepends CLI flags with `--` so that certain package managers can pass args through to wrangler
+- * properly.
+- *
+- * npm and yarn classic require `--` to be used, while pnpm and bun require that it is not used.
+- *
+- * @param options Build options.
+- * @param args CLI args.
+- * @returns Arguments with a passthrough flag injected when needed.
+- */
+-function injectPassthroughFlagForArgs(options, args) {
+-    if (options.packager !== "npm" && (options.packager !== "yarn" || isYarnModern(options.monorepoRoot))) {
+-        return args;
+-    }
+-    const flagInArgsIndex = args.findIndex((v) => v.startsWith("--"));
+-    if (flagInArgsIndex !== -1) {
+-        args.splice(flagInArgsIndex, 0, "--");
+-    }
+-    return args;
+-}
+ /**
+  * Builds the wrangler `--env` flag.
+  *
+- * An empty environment explicitly targets the top-level environment. It is passed as a single `--env=""`
+- * argument because wrangler is spawned in a shell, which would drop a standalone empty argument.
++ * An empty environment explicitly targets the top-level environment. It is passed as an explicit
++ * empty argv entry; the spawn below never goes through a shell, so nothing drops it.
+  *
+  * @param env The wrangler environment name, `""` for the top-level environment.
+  * @returns The arguments to pass to wrangler, empty when no environment is specified.
+@@ -48,7 +15,27 @@
+     if (env === undefined) {
+         return [];
+     }
+-    return env === "" ? ['--env=""'] : ["--env", env];
++    return env === "" ? ["--env", ""] : ["--env", env];
++}
++/**
++ * Resolves wrangler's CLI entry so it can be spawned with `node` and a plain argv array.
++ *
++ * Node deprecates passing an args array next to `shell: true` (DEP0190), and the shell also
++ * re-interprets arguments: an explicit empty value disappears and a value such as `A;b` becomes
++ * a command separator. Resolving the CLI entry removes the shell from the path entirely.
++ *
++ * @param options Build options.
++ * @returns Absolute path to wrangler's CLI entry, or null when wrangler cannot be found.
++ */
++function resolveWranglerCli(options) {
++    const roots = [options.monorepoRoot, process.cwd()].filter(Boolean);
++    const candidates = roots.map((root) => path.join(root, "node_modules", "wrangler", "bin", "wrangler.js"));
++    try {
++        candidates.push(createRequire(import.meta.url).resolve("wrangler/bin/wrangler.js", { paths: roots }));
++    } catch {
++        // wrangler is a peer dependency; the direct candidates above cover the usual layouts.
++    }
++    return candidates.find((candidate) => existsSync(candidate)) ?? null;
+ }
+ /**
+  * Runs a wrangler command using the project's package manager.
+@@ -75,18 +62,14 @@
+ export function runWrangler(options, args, wranglerOpts = {}) {
+     const noLogs = wranglerOpts.logging === "none";
+     const shouldPipeLogs = wranglerOpts.logging === "error";
+-    const result = spawnSync(options.packager, [
+-        options.packager === "bun" ? "x" : "exec",
+-        "wrangler",
+-        ...injectPassthroughFlagForArgs(options, [
+-            ...args,
+-            ...getWranglerEnvArgs(wranglerOpts.environment),
+-            wranglerOpts.configPath && `--config ${wranglerOpts.configPath}`,
+-            wranglerOpts.target === "remote" && "--remote",
+-            wranglerOpts.target === "local" && "--local",
+-        ].filter((v) => !!v)),
+-    ], {
+-        shell: true,
++    const wranglerArgs = [
++        ...args,
++        ...getWranglerEnvArgs(wranglerOpts.environment),
++        ...(wranglerOpts.configPath ? ["--config", wranglerOpts.configPath] : []),
++        wranglerOpts.target === "remote" ? "--remote" : null,
++        wranglerOpts.target === "local" ? "--local" : null,
++    ].filter((v) => v !== null && v !== undefined);
++    const spawnOptions = {
+         // Always pipe stderr so that we can capture it for inspection.
+         // Keep stdin and stdout as "inherit" when not piping logs to maintain TTY detection
+         // (wrangler checks `process.stdin.isTTY && process.stdout.isTTY` for interactive mode).
+@@ -99,7 +82,15 @@
+             // See https://opennext.js.org/cloudflare/howtos/env-vars
+             CLOUDFLARE_LOAD_DEV_VARS_FROM_DOT_ENV: "false",
+         },
+-    });
++    };
++    // Spawn wrangler's entry with node and a plain argv array: no shell means no DEP0190, no
++    // re-quoting, and an explicit empty argument such as `--env ""` reaches wrangler intact.
++    const wranglerCli = resolveWranglerCli(options);
++    if (!wranglerCli) {
++        throw new Error("Could not locate wrangler at node_modules/wrangler/bin/wrangler.js. " +
++            "Install wrangler (or run the package manager install step) before building or deploying.");
++    }
++    const result = spawnSync(process.execPath, [wranglerCli, ...wranglerArgs], spawnOptions);
+     const success = result.status === 0;
+     const stdout = result.stdout?.toString() ?? "";
+     const stderr = result.stderr?.toString() ?? "";

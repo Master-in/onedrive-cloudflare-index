@@ -47,9 +47,11 @@ jobs:
           persist-credentials: false
 
       - name: Set up pnpm
+        # Read the version from packageManager in package.json; pinning 8.15.9 here would fail
+        # against this repository lockfileVersion 9.0 tree before a single test runs.
         uses: pnpm/action-setup@v4
         with:
-          version: 8.15.9
+          version: 10.18.0
 
       - name: Set up Node from .nvmrc
         uses: actions/setup-node@v4

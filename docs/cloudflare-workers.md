@@ -13,10 +13,11 @@ What is verified and what is not is separated below, because the two are easy to
 | --- | --- | --- |
 | Verified in the real pipeline | Workers Builds runs this repository's own build command and produces a complete artifact: compile, `Worker saved in .open-next/worker.js`, `Success! Uploaded 314 files`, `Total Upload: 12732.14 KiB` | the pipeline's build log, quoted under [Package size](#package-size) |
 | Verified in the real pipeline | The deploy step **fails**: the Cloudflare API rejected the version with `10143` on the stale self-reference binding | same log; cause and fix under [Worker name](#worker-name-and-matching-it-to-the-dashboard-project) |
-| Verified, full — no build involved | The 21 files under `tests/` run 156 assertions: 156 pass, 0 fail, 0 skip in this tree with a `.next` present — the 7 build-artifact assertions are the ones that would otherwise skip; `src/components/fileBrowserLinks.test.cjs` passes 10 of 10 separately; `tsc --noEmit` exit 0; `eslint .` exit 0 with 0 errors and 1 standing warning | commands and exit codes in [Current local checks](#current-local-checks) |
-| Verified — the local `next build` | `next build --webpack` exited 0 on this tree with the committed `next.config.js` and no scaffolding: `Finished TypeScript in 3.1s` (the real project check, no `ignoreBuildErrors`), `Compiled successfully in 2.7s`, 13 page routes and 16 prerendered pages (8 locales × `404`/`500`), `.next/BUILD_ID` `Aa3yPBoWvOCMU0wvsJkEe`; `tests/build-artifact-ssr.test.mjs` then passed 7/7 against that output | commands and exit codes in [Current local checks](#current-local-checks) |
-| Verified, with local scaffolding | `opennextjs-cloudflare build` produces `.open-next/worker.js` + `.open-next/assets` (317 files), server functions bundled | build log, see [How the build ran here](#how-the-build-ran-here) — on Windows this needed temporary, uncommitted scaffolding |
-| Verified, historical reading — the dry-run | `wrangler deploy --dry-run` read the real `wrangler.jsonc`, resolved both bindings, and reported the upload size — that run **predates the rename** and prints the old name | dry-run log, see [Package size](#package-size) |
+| Verified, full — no build involved | The 27 files under `tests/` run 213 assertions: 213 pass, 0 fail, 0 skip in this tree with a `.next` present — the 7 build-artifact assertions are the ones that would otherwise skip; `src/components/fileBrowserLinks.test.cjs` passes 10 of 10 separately; `tsc --noEmit` exit 0; `eslint .` exit 0 with 0 errors and 0 warnings | commands and exit codes in [Current local checks](#current-local-checks) |
+| Verified locally — the cold install | `CI=true pnpm install --frozen-lockfile` on pnpm 10.18.0 on an emptied tree (the previous `node_modules` was renamed aside, not deleted): `Packages: +1233`, `Done in 19.9s`, exit 0; only the two permitted lifecycle scripts ran (`esbuild`, `workerd` — their `install.js` populated the native binaries), and the patched `run-wrangler.js` in `node_modules` matched the lockfile's patch hash `ba07d5cc…` | [Toolchain migration](#toolchain-migration-pnpm-8-to-pnpm-10-lockfile-v6-to-v9) |
+| Verified — the local `next build` | `next build --webpack` exited 0 on a tree whose old `.next`/`.open-next` had been renamed aside and whose `node_modules` came from the cold install: `Finished TypeScript in 2.9s` (the real project check, no `ignoreBuildErrors`), `Compiled successfully in 6.0s`, 13 page routes, `.next/BUILD_ID` `97Sxbz-UpLHaZVvtpk2bn`; `tests/build-artifact-ssr.test.mjs` then passed 7/7, and the full suite ran 213/213 against that output | commands and exit codes in [Current local checks](#current-local-checks) |
+| Verified, committed config | `opennextjs-cloudflare build` exited 0 with the committed `open-next.config.ts`/`wrangler.jsonc` and no scaffolding (`TEMP`/`TMP` pointed inside the repo): `Worker saved in .open-next/worker.js`, `.open-next/assets` produced, server function bundled; the only warnings are OpenNext's three “not fully compatible with Windows” notices | `.dsh-checks-logs/build-worker.log` |
+| Verified — the dry-run | `wrangler deploy --dry-run` (wrangler 4.171.0) read the real `wrangler.jsonc`, printed `env.WORKER_SELF_REFERENCE (onedrive)` and `env.ASSETS`, `Total Upload: 13305.61 KiB / gzip: 3117.64 KiB`, no `[direct-eval]` warning, and `--dry-run: exiting now` — nothing was uploaded | dry-run log, see [Package size](#package-size) |
 | Verified, with local scaffolding | The built artifact actually serves requests inside `workerd` (8 locales, static assets, API routes) | route table below — a bare `workerd` binary behind a hand-written service config (custom `ASSETS` service, `NEXT_PRIVATE_MINIMAL_MODE=1`), **not** `pnpm preview` and **not** Cloudflare |
 | **Not verified** | A successful deployment: the supplied run did not get past the version-creation request, so nothing here shows an accepted version, a configured secret, or a served request — and, as one run, nothing here rules out other state in the account either | — |
 | **Not verified** | That the renamed config completes the deploy — the `onedrive`/`onedrive` pairing is derived from the failing log, not observed working | see [What is not verified](#what-is-not-verified) |
@@ -27,7 +28,7 @@ the artifact and uploaded it, and the API refused to create the version.
 
 ## Current local checks
 
-Run in this working tree on Node 24.20.0 / pnpm 8.15.9, after the Next.js 16.5.0 migration. These are the
+Run in this working tree on Node 24.20.0 / pnpm 10.18.0, after the Next.js 16.5.0 migration. These are the
 numbers the table above cites. They supersede the pairing of "18/18 pages, 42/42 tests" that an earlier
 version of this page quoted from [docs/verification.md](verification.md): that document is the record of a
 previous pass (7 suites, 42 assertions) and no longer describes this tree.
@@ -35,18 +36,18 @@ previous pass (7 suites, 42 assertions) and no longer describes this tree.
 | Command | Result |
 | --- | --- |
 | `pnpm exec tsc --noEmit` | **exit 0**, no diagnostics |
-| `eslint .` — the command `pnpm run lint` runs | **exit 0, 0 errors, 1 warning** — `import/no-anonymous-default-export` in `eslint.config.mjs`. Run here as `node node_modules/eslint/bin/eslint.js .` because this sandbox denies the child-process spawn `pnpm` needs; same CLI, same arguments, same working directory |
-| 21 files under `tests/`, `node <file>` one at a time | **156 assertions: 156 pass, 0 fail, 0 skipped after a local build** — 7 api-errors, 11 backend-compatibility, 7 build-artifact-ssr, 9 directory-error-state, 7 directory-fetch-to-render, 8 flv-stream, 6 frontend-render, 6 graph-download-transport, 4 hooks-hydration, 6 i18n-locales, 1 navbar-hydration, 8 next-config-worker-threads, 5 oauth-setup, 5 preview-client-boundary, 16 raw-download-fallback, 6 subtitle-track, 6 vendor-assets, 12 video-preview-lifecycle, 11 video-preview, 7 worker-deploy-config, 8 worker-runtime-boundary. The seven `build-artifact-ssr` assertions need a completed `.next` to inspect: they ran here because a build was present, and they skip (never pass silently) on a clean checkout |
+| `eslint .` — the command `pnpm run lint` runs | **exit 0, 0 errors, 0 warnings** — `eslint.config.mjs` now exports a named `config` array, which retires the former `import/no-anonymous-default-export` warning. Run here as `node node_modules/eslint/bin/eslint.js .` because this sandbox denies the child-process spawn `pnpm` needs; same CLI, same arguments, same working directory |
+| 27 files under `tests/`, `node <file>` one at a time | **213 assertions: 213 pass, 0 fail, 0 skipped after a local build** — 11 audio-preview-events, 7 api-errors, 11 backend-compatibility, 7 build-artifact-ssr, 9 directory-error-state, 7 directory-fetch-to-render, 8 flv-stream, 6 frontend-render, 6 graph-download-transport, 4 hooks-hydration, 5 i18n-inlined-backend, 18 i18n-locale-chain, 6 i18n-locales, 1 navbar-hydration, 8 next-config-worker-threads, 5 oauth-setup, 5 preview-client-boundary, 16 raw-download-fallback, 6 subtitle-track, 5 toolchain-lockfile, 7 url-preview-open, 6 vendor-assets, 12 video-preview-lifecycle, 11 video-preview, 7 worker-deploy-config, 8 worker-runtime-boundary, 11 wrangler-spawn. The seven `build-artifact-ssr` assertions need a completed `.next` to inspect: they ran here because a build was present, and they skip (never pass silently) on a clean checkout |
 | `node src/components/fileBrowserLinks.test.cjs` | **10 assertions, 10 pass, 0 fail** — listed separately: it lives in `src/`, not in `tests/`, so it is not counted in that total |
 
 The `next build` row needs a sentence of its own, because the same command has two outcomes here depending on the
 shell. Under the *default* sandbox, which denies `fork`, the stock command stops at `Running TypeScript ... spawn EPERM`, `exit 1`, before any
 page is compiled. Re-run in a shell that permits child processes — same working tree, the committed
-`next.config.js`, no scaffolding of any kind — the same command completed: `Finished TypeScript in 3.1s` (the
-real project check, no `ignoreBuildErrors` anywhere), `Compiled successfully in 2.7s`, `Generating static pages
-using 16 workers (16/16) in 2.7s`, `exit 0`. That produced 13 page routes and 16 prerendered pages — the eight
-shipped locales times `404` and `500`, not sixteen application routes — with `.next/BUILD_ID` =
-`Aa3yPBoWvOCMU0wvsJkEe`, and `tests/build-artifact-ssr.test.mjs` then passed 7 of 7 against that output. The
+`next.config.js`, no scaffolding of any kind — the same command completed: `Finished TypeScript in 2.9s` (the
+real project check, no `ignoreBuildErrors` anywhere), `Compiled successfully in 6.0s`, `exit 0`. That produced
+13 page routes (16 prerendered pages: eight shipped locales times `404` and `500`), with `.next/BUILD_ID` =
+`97Sxbz-UpLHaZVvtpk2bn`, and `tests/build-artifact-ssr.test.mjs` then passed 7 of 7 against that output while
+the whole suite ran 213/213. The
 earlier scaffolded attempt that this page used to quote (`workerThreads: true`, `useTypeScriptCli: false`) is
 superseded by that run and is no longer the evidence for anything here: the shipped configuration builds as
 committed.
@@ -55,8 +56,10 @@ Two caveats about how the numbers above were obtained, because both are easy to 
 
 - The test files must be run **one at a time** here. `node --test tests/` fails with `Error: spawn EPERM`
   from the runner's own child-process spawn — a restriction of this development sandbox, not a failing
-  assertion. On an ordinary machine `node --test tests/` runs the same files.
-- Everything that needs no build — the 149 assertions that can run here without a `.next` tree, `tsc`,
+  assertion. The directory form is also wrong on Node 24: `node --test tests/` exits `MODULE_NOT_FOUND`
+  because the argument is treated as a file; the glob form this page quotes, `node --test tests/*.test.mjs`,
+  is what actually ran — 213 assertions, 0 skipped, once spawn was allowed.
+- Everything that needs no build — the 206 assertions that can run here without a `.next` tree, `tsc`,
   `eslint`, and the workflow's YAML — was re-run after every source change described on this page.
 - The lint row is unaffected by the local scratch tree now. `eslint.config.mjs` ignores the root-level
   verification artifacts (`.dsh-*`, `.dsh-*/**`, `.frozen-check/**`, `.npm-cache/**`, `.npm-cache-tmp/**`)
@@ -65,12 +68,12 @@ Two caveats about how the numbers above were obtained, because both are easy to 
   application, test, and configuration sources are never excluded, so a real error cannot hide behind them.
 
 Why the counts differ from the older record: the page count fell because no route is statically generated in
-this fork (i18n plus per-request Graph calls), and `tests/` grew from 7 files to 21 — the newest,
+this fork (i18n plus per-request Graph calls), and `tests/` grew from 7 files to 27 — the newest,
 `tests/video-preview-lifecycle.test.mjs`, mounts the real preview with `react-test-renderer` and lets the
 effects run; the two before it, `tests/worker-deploy-config.test.mjs` and `tests/raw-download-fallback.test.mjs`,
 guard the Worker name pairing described below and the download-URL fallback recorded in
 [download-fallback.md](download-fallback.md). Every
-number above was counted from the individual files' own output — 156 assertions inside `tests/` (all of them
+number above was counted from the individual files' own output — 213 assertions inside `tests/` (all of them
 able to run here once a build exists; 7 skip otherwise), plus 10 in
 `src/components/fileBrowserLinks.test.cjs`, which earlier records folded into a single total. That is why they
 are stated separately instead of one round aggregate; no file in this repository sums to the "65" that appeared
@@ -85,7 +88,7 @@ Read from `package.json` and `pnpm-lock.yaml`, not from memory:
 | Component | Version | Where it is pinned |
 | --- | --- | --- |
 | Node.js | 24.20.0 | `.nvmrc`; `package.json` requires `>=22.12.0`, which is also wrangler 4.171.0's floor |
-| pnpm | 8.15.9 | `packageManager` |
+| pnpm | 10.18.0 | `packageManager` — the lockfile is `lockfileVersion: 9.0` |
 | Next.js | 16.5.0 | `dependencies.next`, exact |
 | `@opennextjs/cloudflare` | 1.20.20 | `devDependencies`, exact (no caret) — `pnpm-lock.yaml:147` records `1.20.20(next@16.5.0)(wrangler@4.171.0)` |
 | `wrangler` | 4.171.0 | `devDependencies`, `^4.171.0` — resolves to `wrangler@4.171.0` in the lockfile |
@@ -96,6 +99,27 @@ Read from `package.json` and `pnpm-lock.yaml`, not from memory:
 The adapter's peer ranges at this version: `next ">=15.5.29 <16 || >=16.4.5"`, `wrangler "^4.148.0"`,
 `rclone.js "^0.6.6"` (optional). Next 16.5.0 satisfies the second alternative; wrangler 4.171.0 satisfies
 `^4.148.0`. That is why the install resolves without `--force`.
+
+## Toolchain migration: pnpm 8 to pnpm 10, lockfile v6 to v9
+
+The tree pins `pnpm@10.18.0` in `packageManager` and ships `pnpm-lock.yaml` as `lockfileVersion: 9.0`. The migration was a format conversion, not a dependency refresh:
+
+- The v6 lockfile was converted in place with pnpm 9.15.9 `install --lockfile-only`, then frozen-installed with pnpm 10.18.0 to recompute the patched-dependency hashes.
+- Comparing the resolved package keys of the committed v6 lockfile with the new v9 lockfile: identical except one intended removal (`react-audio-player`, dropped when the audio preview moved to a native `<audio>` element) and one intentional bump (`caniuse-lite` 1.0.30001448 / 1.0.30001830 collapsed to a single 1.0.30001832). No other version drifted.
+- Four packages changed only their digest format in the v9 lockfile (`sha1` → `sha512`): `@types/localforage@0.0.34`, `path-webpack@0.0.3`, `vary@1.1.2`, `void-elements@3.1.0`. Checked against the registry on 2026-12-10: each old `sha1` decodes to exactly the `dist.shasum` of the same version, and each new `sha512` equals its `dist.integrity`, so the tarballs did not change — pnpm only upgraded the recorded algorithm.
+- `.npmrc` pins `node-linker=hoisted`. Beyond OpenNext traced-file copying, pnpm 10 default isolated layout also breaks `node --test` here: Node ESM cannot resolve the nested `@babel/runtime` dependency of `i18next` through the top-level symlink, so the runner dies with `ERR_MODULE_NOT_FOUND`.
+- `CI=true pnpm install --frozen-lockfile` is the supported install, **without** `--ignore-scripts`: pnpm 10.18.0 built `node_modules` from empty in 19.9s (`Packages: +1233`, exit 0; the previous tree was renamed aside, not deleted) and ran exactly the two lifecycle scripts allowed in `pnpm-workspace.yaml` — `esbuild` and `workerd`, whose `node install.js` verifies or repairs the native binaries both the build and wrangler need. The other seven candidates (`@fortawesome/*`, `core-js`, `es5-ext`) are in `ignoredBuiltDependencies`: their postinstall scripts only print attribution or donation banners. The `CI=true` is only needed for the local module-directory reinstall into this tree; the lockfile itself installs cleanly without it.
+
+Patched dependencies moved from `package.json` (`pnpm.patchedDependencies`) to `pnpm-workspace.yaml`, because pnpm 10 no longer reads the `package.json` field — wrangler logged that exact warning (`The pnpm field in package.json is no longer read by pnpm`). Two patches ship:
+
+| Patch | What it changes | Why |
+| --- | --- | --- |
+| `@opennextjs/cloudflare@1.20.20` | `dist/cli/commands/utils/run-wrangler.js` resolves the local `wrangler` CLI and spawns it as `node <wrangler.js>` with `shell: false`; if the CLI cannot be resolved it throws instead of falling back to a shell; an empty environment is passed as a real empty argument instead of a pre-quoted `--env=`, and `--config` is passed as two argv entries. The patch file's SHA-256 (`ba07d5cc…`) is the `patchedDependencies` hash recorded in the lockfile | the upstream `spawnSync(packager, [...args], { shell: true })` shape raises `DEP0190` on Node 24 and mangles empty or spaced arguments inside the shell |
+| `next-i18next@13.0.3` | `createClient/node.js` in the commonjs / es / esm builds no longer `require`s `i18next-fs-backend` at module scope; it inlines an equivalent no-op backend | OpenNext bundles that module through esbuild, where the runtime `eval` inside `i18next-fs-backend` triggers wrangler `[direct-eval]` warning; this app always supplies its own inlined backend, so the module-scope load was dead weight |
+
+Both patches are regression-guarded. `tests/wrangler-spawn.test.mjs` drives the patched `run-wrangler.js` with a stub `wrangler` binary and asserts the exact argv (empty `--env`, spaced `--config`, shell metacharacters arriving as one entry), that a non-zero exit and a signal-killed child are reported as failure, that a missing CLI throws instead of dropping into a shell, and — statically — that neither the patch nor the installed module contains `shell: true` or a re-quoting helper. `tests/i18n-inlined-backend.test.mjs` asserts the inlined backend answers i18next callbacks and that the installed `node_modules` copy carries the patch, and `tests/toolchain-lockfile.test.mjs` pins the pnpm version, the lockfile version, the `--webpack` scripts, both patch registrations and the lifecycle allow-list.
+
+The deprecation warnings in the earlier record are now gone at their sources: `DEP0169` came from pnpm 8 use of `url.parse`, `DEP0190` from the wrangler spawn shape, the two `direct-eval` warnings from the module-scope `i18next-fs-backend` load, and the `caniuse-lite is outdated` notice is unreachable with a single current copy installed. `next dev` runs as `next dev --webpack` so Next 16.5.0 does not demand a Turbopack configuration for the webpack alias that resolves `i18next-fs-backend` to the inlined backend.
 
 ## Scripts
 
@@ -232,7 +256,7 @@ different routes:
   `import("./server-functions/default/handler.mjs")` for everything else. It also exports the three Durable
   Object classes `DOQueueHandler`, `DOShardedTagCache`, `BucketCachePurge`. `main` in `wrangler.jsonc`
   points here; it never exists in a fresh checkout, only after a build.
-- **Static assets** — `.open-next/assets/` (317 files: `BUILD_ID`, `_headers`, `_next/static/**`,
+- **Static assets** — `.open-next/assets/` (343 files on the latest build: `BUILD_ID`, `_headers`, `_next/static/**`,
   `locales/**`, `images/**`, `icons/**`). These are uploaded as **Workers Static Assets attached to the same
   Worker** through the `assets` block, not as a separate Pages project and not to a bucket. The `ASSETS`
   binding is what the Worker reads them through.
@@ -311,6 +335,8 @@ stubs live in a git-ignored scratch directory, are **not part of this repository
 should follow**. The log lines `[dsh] patched …` are that scaffolding talking, and they are the reason the
 earlier statement "the adapter has never run here" no longer applies.
 
+A later build no longer needs that scaffolding: with `node-linker=hoisted` installed and `TEMP`/`TMP`/`TMPDIR` pointed inside the working tree, `pnpm run build:worker` completes stock (only OpenNext own "not fully compatible with Windows" warnings), because the hoisted layout leaves no junctions for the traced-file copy to drop.
+
 What this means for a real deployment: **build in WSL, a Linux VM, or CI (Workers Builds is Linux).** Upstream
 states that OpenNext works on Windows but that full Windows support is not guaranteed, because Next.js' own
 tooling has Windows problems. If a stock Linux build fails in the same places, the fix belongs in the
@@ -347,7 +373,7 @@ system had already overridden the Worker name to `onedrive`, so the self-referen
   25 MiB for any individual asset).
 - Two `direct-eval` warnings were emitted from `handler.mjs` (esbuild refusing to bundle a runtime eval in a
   dependency). The log does not name that dependency, and neither warning stopped the upload; neither is the
-  current failure.
+  current failure. Both warnings are now removed at the source by the `next-i18next` patch described above: a rebuilt `.open-next/server-functions/default/handler.mjs` contains no `eval(data)` and the local dry-run log carries no `direct-eval` line.
 
 An earlier, **historical** dry-run on this host — same wrangler version, no account, before the rename —
 reported `Read 338 files`, `Total Upload: 15558.24 KiB / gzip: 3756.72 KiB`, and
@@ -369,6 +395,8 @@ configuration is read):
 pnpm run build:worker
 pnpm exec wrangler deploy --dry-run
 ```
+
+One Windows caveat: point `TEMP`, `TMP` and `TMPDIR` at a directory inside the working tree first. OpenNext writes its esbuild config under the temp directory, and a sandboxed or read-only `%LOCALAPPDATA%\\Temp` surfaces as `Access is denied` from `esbuild`. With the hoisted layout and an in-tree temp directory the build runs stock, as recorded under [How the build ran here](#how-the-build-ran-here).
 
 ## What the built Worker actually serves
 

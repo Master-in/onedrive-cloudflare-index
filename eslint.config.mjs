@@ -6,7 +6,7 @@ import prettier from 'eslint-config-prettier/flat'
  * block in package.json no longer applies (and `next lint` was removed in Next 16).
  * `core-web-vitals` already extends the base Next config, so only it is imported.
  */
-export default [
+const config = [
   ...nextCoreWebVitals,
   prettier,
   {
@@ -31,3 +31,5 @@ export default [
     ],
   },
 ]
+
+export default config

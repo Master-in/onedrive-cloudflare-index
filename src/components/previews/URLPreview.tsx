@@ -7,11 +7,17 @@ import { DownloadButton } from '../DownloadBtnGtoup'
 import useFileContent from '../../utils/fetchOnMount'
 import { DownloadBtnContainer, PreviewContainer } from './Containers'
 
+/**
+ * A .url file is an Internet shortcut: a "[InternetShortcut]" header and one `URL=` line.
+ * Split on the first '=' only - a link such as `https://example.com/watch?v=1&t=30` has its own
+ * '=' and would otherwise be cut short. The trailing CR of a CRLF file is not part of the link.
+ */
 const parseDotUrl = (content: string): string | undefined => {
-  return content
+  const line = content
     .split('\n')
-    .find(line => line.startsWith('URL='))
-    ?.split('=')[1]
+    .map(entry => entry.replace(/\r$/, ''))
+    .find(entry => entry.startsWith('URL='))
+  return line?.slice('URL='.length)
 }
 
 const TextPreview = ({ file }) => {
@@ -19,6 +25,7 @@ const TextPreview = ({ file }) => {
   const { t } = useTranslation()
 
   const { response: content, error, validating } = useFileContent(`/api/raw/?path=${asPath}`, asPath)
+  const dotUrl = parseDotUrl(content)
   if (error) {
     return (
       <PreviewContainer>
@@ -51,11 +58,15 @@ const TextPreview = ({ file }) => {
       <DownloadBtnContainer>
         <div className="flex justify-center">
           <DownloadButton
-            onClickCallback={() => window.open(parseDotUrl(content) ?? '')}
+            // A shortcut with no URL line - or an empty `URL=` - has nothing to open; an empty
+            // window would only leave a blank tab behind.
+            onClickCallback={() => {
+              if (dotUrl) window.open(dotUrl)
+            }}
             btnColor="blue"
             btnText={t('Open URL')}
             btnIcon="external-link-alt"
-            btnTitle={t('Open URL{{url}}', { url: ' ' + parseDotUrl(content) ?? '' })}
+            btnTitle={t('Open URL{{url}}', { url: ' ' + (dotUrl ?? '') })}
           />
         </div>
       </DownloadBtnContainer>

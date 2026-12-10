@@ -1,0 +1,31 @@
+# pnpm 10 reads its configuration from this file; pnpm 10.18.0 warns that the `pnpm` field in
+# package.json is no longer read and ignores its patchedDependencies, so everything lives here.
+# Keep every patched dependency here so a frozen install applies both patches on CI as well.
+patchedDependencies:
+  '@opennextjs/cloudflare@1.20.20': patches/@opennextjs__cloudflare@1.20.20.patch
+  next-i18next@13.0.3: patches/next-i18next@13.0.3.patch
+
+# pnpm 10 blocks dependency lifecycle scripts unless they are allowed explicitly, and an allow-list
+# keeps a frozen install deterministic without hiding the scripts behind --ignore-scripts.
+# Reviewed scripts (only these two reach a build step):
+# - esbuild: postinstall (node install.js) locates and validates the platform binary the Worker
+#   build drives, and repairs it when the optional platform package is missing.
+# - workerd: postinstall (node install.js) does the same for the runtime binary wrangler executes.
+onlyBuiltDependencies:
+  - esbuild
+  - workerd
+
+# Reviewed and ignored because the scripts only print text or probe the local timezone:
+# - @fortawesome/fontawesome-common-types, -svg-core, free-brands/regular/solid-svg-icons:
+#   postinstall (node attribution.js) prints the Font Awesome license banner.
+# - core-js: postinstall prints the Open Collective donation banner.
+# - es5-ext: postinstall (_postinstall.js) prints a message only when the timezone is in Russia.
+ignoredBuiltDependencies:
+  - '@fortawesome/fontawesome-common-types'
+  - '@fortawesome/fontawesome-svg-core'
+  - '@fortawesome/free-brands-svg-icons'
+  - '@fortawesome/free-regular-svg-icons'
+  - '@fortawesome/free-solid-svg-icons'
+  - core-js
+  - es5-ext
+

@@ -1,7 +1,14 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { registerHooks } from 'node:module'
-import { checkCallbackUrl, describeOAuthStatus, submitRedirectUrl, OAUTH_ENDPOINT } from '../src/utils/oauthSetup.ts'
+
+import './helpers/typescriptLoader.mjs'
+
+// Imported after the loader so the module arrives through an explicit module format; a static
+// .ts import would be linked before any hook exists and make Node guess the package type.
+const { checkCallbackUrl, describeOAuthStatus, submitRedirectUrl, OAUTH_ENDPOINT } = await import(
+  '../src/utils/oauthSetup.ts'
+)
 
 // The same fake surface the backend suite uses, so the wizard's client helpers and the
 // real /api/oauth handler are exercised against one protocol with no sockets.

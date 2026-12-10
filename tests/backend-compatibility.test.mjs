@@ -2,6 +2,8 @@ import { beforeEach, test } from 'node:test'
 import assert from 'node:assert/strict'
 import { registerHooks } from 'node:module'
 
+import './helpers/typescriptLoader.mjs'
+
 // Node 22.15+/24: run the application's TS handlers against in-process doubles; no sockets or Redis.
 const http = {}, counters = {}, db = new Map()
 const config = { driveApi: 'https://graph.invalid/v1.0/me/drive', authApi: 'https://login.invalid/token',

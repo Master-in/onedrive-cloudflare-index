@@ -27,6 +27,10 @@ import { fileURLToPath } from 'node:url'
 import test from 'node:test'
 import assert from 'node:assert/strict'
 
+// The rendered components name icons by string; without the app's library every icon logs
+// "Could not find icon" and renders a placeholder instead of the real glyph.
+import './helpers/fontAwesomeLibrary.mjs'
+
 const swc = await import('next/dist/build/swc/index.js')
 
 globalThis.__siteConfig = {

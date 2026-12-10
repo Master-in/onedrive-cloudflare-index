@@ -2,6 +2,8 @@ import { afterEach, beforeEach, test } from 'node:test'
 import assert from 'node:assert/strict'
 import { registerHooks } from 'node:module'
 
+import './helpers/typescriptLoader.mjs'
+
 // The reported symptom: a driveItem whose metadata is served normally but which omits
 // @microsoft.graph.downloadUrl (observed with a 2.16 GB Chinese/ó-titled video) made both
 // download entry points answer 404 "No download url found." even though the file exists.

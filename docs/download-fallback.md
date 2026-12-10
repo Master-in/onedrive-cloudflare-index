@@ -8,7 +8,9 @@ records what was verified on this host, how, and what was not. At the time of th
 change was uncommitted, undeployed, and had not been run against a Microsoft tenant.
 
 Tree under test: working tree on top of `bf4876d8f95a9a34b78aef9968cdd22cf658f473`.
-Node v24.20.0, pnpm 8.15.9, Next.js 16.5.0.
+Node v24.20.0, pnpm 8.15.9, Next.js 16.5.0. Those are the versions the recorded run used; the repository now
+pins pnpm 10.18.0 with a v9 lockfile, see
+[cloudflare-workers.md](cloudflare-workers.md#toolchain-migration-pnpm-8-to-pnpm-10-lockfile-v6-to-v9).
 
 ## What was reviewed
 
@@ -69,11 +71,14 @@ server and its sockets in `after` — including on a failing test.
 
 ## Regression run
 
-Run one file at a time, `node <file>`, in this tree. `node --test tests/` is not usable here
-because the runner spawns children, which this sandbox denies.
+Run `node --test "tests/*.test.mjs"` in this tree, or one file at a time with `node <file>`. The
+directory form `node --test tests/` is not usable: Node 24 treats the argument as a file and exits
+`MODULE_NOT_FOUND`. Under the default sandbox `--test` also needs child processes, so the per-file
+form is the fallback there.
 
 | Suite | Assertions |
 | --- | --- |
+| audio-preview-events | 11 |
 | api-errors | 7 |
 | backend-compatibility | 11 |
 | build-artifact-ssr | 7 — skipped when no build is present |
@@ -83,6 +88,8 @@ because the runner spawns children, which this sandbox denies.
 | frontend-render | 6 |
 | **graph-download-transport** | **6** |
 | hooks-hydration | 4 |
+| i18n-inlined-backend | 5 |
+| i18n-locale-chain | 18 |
 | i18n-locales | 6 |
 | navbar-hydration | 1 |
 | next-config-worker-threads | 8 |
@@ -90,12 +97,15 @@ because the runner spawns children, which this sandbox denies.
 | preview-client-boundary | 5 |
 | **raw-download-fallback** | **16** |
 | **subtitle-track** | **6** |
+| toolchain-lockfile | 5 |
+| url-preview-open | 7 |
 | **vendor-assets** | **6** |
 | **video-preview** | **11** |
 | **video-preview-lifecycle** | **12** |
 | worker-deploy-config | 7 |
 | worker-runtime-boundary | 8 |
-| **total** | **156 assertions: 156 pass, 0 fail, 0 skipped after a build; 7 skip on a clean checkout** |
+| wrangler-spawn | 11 |
+| **total** | **213 assertions: 213 pass, 0 fail, 0 skipped after a build; 7 skip on a clean checkout** |
 
 The 7 build-artifact assertions need a completed local build to inspect. They are counted as skipped when no
 build is present, never as passing.
@@ -119,7 +129,7 @@ Other checks:
 | Command | Result |
 | --- | --- |
 | `node node_modules/typescript/bin/tsc --noEmit --incremental false` | exit 0, no diagnostics |
-| `node node_modules/eslint/bin/eslint.js .` | exit 0 — 0 errors, 1 warning: `import/no-anonymous-default-export` in `eslint.config.mjs` (pre-existing, unrelated to this change) |
+| `node node_modules/eslint/bin/eslint.js .` | exit 0 — 0 errors, 0 warnings (the former `import/no-anonymous-default-export` warning is gone: `eslint.config.mjs` now exports a named `config`) |
 | `next build --webpack`, unrestricted shell, committed config | **exit 0** — `Finished TypeScript in 3.1s`, `Compiled successfully in 2.7s`, 13 page routes, 16 prerendered pages (8 locales × `404`/`500`), `.next/BUILD_ID` written |
 
 The build needs one child process for its TypeScript step, so under the default restricted sandbox it stops at
