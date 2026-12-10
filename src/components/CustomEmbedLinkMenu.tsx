@@ -1,6 +1,6 @@
 import { Dispatch, SetStateAction, useRef, useState } from 'react'
 import { useTranslation } from 'next-i18next'
-import { Dialog } from '@headlessui/react'
+import { Description, Dialog, DialogBackdrop, DialogPanel, DialogTitle } from '@headlessui/react'
 import { FontAwesomeIcon } from '@fortawesome/react-fontawesome'
 import { useClipboard } from 'use-clipboard-copy'
 import { getBaseUrl } from '../utils/getBaseUrl'
@@ -58,16 +58,16 @@ export default function CustomEmbedLinkMenu({
       initialFocus={focusInputRef}
       className="fixed inset-0 z-50 overflow-y-auto"
     >
-      <div className={styles.overlay} aria-hidden="true" />
+      <DialogBackdrop className={styles.overlay} />
       <div className={styles.dialogBody}>
-        <Dialog.Panel className={styles.dialog}>
-          <Dialog.Title className={styles.dialogTitle}>{t('Customise direct link')}</Dialog.Title>
-          <Dialog.Description className="my-3 text-sm">
+        <DialogPanel className={styles.dialog}>
+          <DialogTitle className={styles.dialogTitle}>{t('Customise direct link')}</DialogTitle>
+          <Description className="my-3 text-sm">
             {t('Change the raw file direct link to a URL ending with the extension of the file.')}{' '}
             <a href="https://ovi.swo.moe/docs/features/customise-direct-link" target="_blank" rel="noopener noreferrer">
               {t('What is this?')}
             </a>
-          </Dialog.Description>
+          </Description>
           <label className="mb-1 block text-sm font-semibold" htmlFor="custom-link-name">
             {t('Filename')}
           </label>
@@ -88,7 +88,7 @@ export default function CustomEmbedLinkMenu({
           <button className={styles.button + ' ml-auto mt-4'} type="button" onClick={() => setMenuOpen(false)}>
             {t('Cancel')}
           </button>
-        </Dialog.Panel>
+        </DialogPanel>
       </div>
     </Dialog>
   )

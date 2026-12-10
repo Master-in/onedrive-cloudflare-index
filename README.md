@@ -29,7 +29,7 @@
 
 | 方面 | 本分支的差异 |
 | --- | --- |
-| 框架 | Next.js `16.5.0`（Pages Router）配 React `18.2.0`。构建走 `next build --webpack`，不使用 Turbopack。 |
+| 框架 | Next.js `16.5.0`（Pages Router）配 React `19.3.1`。构建走 `next build --webpack`，不使用 Turbopack。 |
 | 视频播放器 | `@videojs/react` 锁定在 `10.8.0`。**只有 FLV 由 `mpegts.js` 接管**，喂的是播放器包裹的同一个 `<video>` 元素；MP4 等其余格式走浏览器原生解码，mpegts.js 不参与。播放器样式由 `scripts/vendor-assets.mjs` 复制到 `public/vendor/videojs/react-10.8.0/`。 |
 | 托管 | Vercel 仍然可用（产物就是普通 Next.js 构建）；Cloudflare Workers 现在是正式目标，经 OpenNext 适配器（`@opennextjs/cloudflare` `1.20.20`、`wrangler` 4.x），`wrangler.jsonc`、`open-next.config.ts`、`public/_headers` 均已提交。 |
 | 本地化 | 服务端翻译在构建时从 `public/locales/` 内联（`src/utils/i18nResources.ts`、`src/utils/i18nServer.ts`），渲染过程完全不用 `node:fs` —— 这正是同一套渲染能在 `workerd` 里跑起来的原因。 |
@@ -44,7 +44,9 @@
   - **必须是 TCP/TLS 形式的连接串**（例如 Upstash 的 `rediss://…:6379`），不能用 HTTP REST 端点 —— `ioredis` 说的是 Redis 协议，不是 REST。
   - 令牌库**每个存储操作开一条连接、用完立即释放**，没有连接池。Worker isolate 会被多个请求复用，而一个请求创建的 I/O 对象不能交给另一个请求使用（`Cannot perform I/O on behalf of a different request`），缓存的客户端只会把死掉的 socket 递给下一个请求。代价是每次读写多一次 TCP/TLS 握手 —— 这是 Workers 上的既定取舍，不是遗漏。批量化留在单个操作内部：一次 `MGET`，或一次 `MULTI`。
 
-整个仓库仍停留在 React `18.2.0`，Next.js 16 每次构建都会提示：*"React 18 support is deprecated in Next.js 16 and will be removed in Next.js 17"*。构建可以通过；迁移到 React 19 是另一件事，本分支没有做。
+React 已从 `18.2.0` 升到 `19.3.1`：`react`、`react-dom`、`react-test-renderer` 均为 `19.3.1`，`@types/react` `19.3.3`、`@types/react-dom` `^19.3.0`。升级前 Next.js 16 每次构建都会提示：*"React 18 support is deprecated in Next.js 16 and will be removed in Next.js 17"*。升级后在真实配置的 `next build --webpack` 构建日志里，这条提示从基线的 2 条降为 0 条。为配平 peer 依赖，`@headlessui/react` 从 `^1.7.8` 升到 `^2.2.10`（v1 的 peer 停在 React 18；v2 把 `Dialog.Panel`、`Menu.Button` 这类复合子组件改为扁平导出，`MenuItem` 的 `active` 改为 `focus`）、`@fortawesome/react-fontawesome` 从 `^0.2.0` 升到 `^3.5.0`、`swr` 从 `^2.0.3` 升到 `^2.5.1`；另外移除两个 peer 不接受 React 19 的包：`react-copy-to-clipboard`（`src` 里零引用）与 `react-use-system-theme`（改用 `src/utils/useSystemTheme.ts`，基于 `matchMedia` + `useSyncExternalStore`，服务端快照固定 `dark`）。版本对照与逐项 peer 证据见 [docs/react19-upgrade-notes.md](docs/react19-upgrade-notes.md)。
+
+一处如实标注：`@headlessui/react` v1 → v2 的实机交互**尚未验证**——焦点陷阱、`Esc` 关闭、`aria` 行为只过了类型检查与 `react-test-renderer` 单测，本次执行环境禁止启动浏览器，需人工在浏览器里过一遍。已知例外：`preview-office-docs` 的 peer 仍写死 `react ^16.0.0`，它只是纯展示组件，没有用 `overrides` 掩盖。
 
 ## 快速开始
 
@@ -94,8 +96,8 @@ node tests/i18n-locales.test.mjs       # 或者一次跑一个文件
 node src/components/fileBrowserLinks.test.cjs
 ```
 
-- `tests/` 下有 27 个套件，另有 `tests/smoke/worker-preview.mjs` —— 它不是套件，而是 Workers smoke workflow 对着 preview 跑的探针。
-- 一次跑全部：**共 213 条断言 —— 213 通过、0 失败、0 跳过**（Node 24.20.0，本机存在 `.next/` 时的读数；干净检出上 `build-artifact-ssr` 的 7 条会跳过，即 206 通过、7 跳过）。`src/components/fileBrowserLinks.test.cjs` 另有 **10/10**。按文件：audio-preview-events 11、api-errors 7、backend-compatibility 11、build-artifact-ssr 7、directory-error-state 9、directory-fetch-to-render 7、flv-stream 8、frontend-render 6、graph-download-transport 6、hooks-hydration 4、i18n-inlined-backend 5、i18n-locale-chain 18、i18n-locales 6、navbar-hydration 1、next-config-worker-threads 8、oauth-setup 5、preview-client-boundary 5、raw-download-fallback 16、subtitle-track 6、toolchain-lockfile 5、url-preview-open 7、vendor-assets 6、video-preview 11、video-preview-lifecycle 12、worker-deploy-config 7、worker-runtime-boundary 8、wrangler-spawn 11。
+- `tests/` 下有 31 个套件，另有 `tests/smoke/worker-preview.mjs` —— 它不是套件，而是 Workers smoke workflow 对着 preview 跑的探针。
+- 一次跑全部：**共 230 条断言 —— 230 通过、0 失败、0 跳过**（Node 24.20.0，本机存在 `.next/` 时的读数；干净检出上 `build-artifact-ssr` 的 7 条会跳过，即 223 通过、7 跳过）。`src/components/fileBrowserLinks.test.cjs` 另有 **10/10**。按文件：audio-preview-events 11、api-errors 7、backend-compatibility 11、build-artifact-ssr 7、directory-error-state 9、directory-fetch-to-render 7、flv-stream 8、fontawesome-v3 3、frontend-render 6、graph-download-transport 6、headlessui-v2-usage 5、hooks-hydration 4、i18n-inlined-backend 5、i18n-locale-chain 18、i18n-locales 6、markdown-preview-renderers 3、navbar-hydration 1、next-config-worker-threads 8、oauth-setup 5、preview-client-boundary 5、raw-download-fallback 16、subtitle-track 6、system-theme 6、toolchain-lockfile 5、url-preview-open 7、vendor-assets 6、video-preview 11、video-preview-lifecycle 12、worker-deploy-config 7、worker-runtime-boundary 8、wrangler-spawn 11。
 - `pnpm exec tsc --noEmit` 退出码 0；`pnpm exec eslint .` 退出码 0，0 error 0 warning（配置文件已改为具名导出，不再是长期 warning）。
 - `pnpm build` 有过退出码 0 的记录：13 条页面路由，外加 16 个预渲染页面（8 种语言 × `404`/`500`）。在禁止 spawn 的主机上它会卡在类型检查阶段、报 `spawn EPERM`，一页都还没编译 —— 那是环境问题，不是仓库问题。
 

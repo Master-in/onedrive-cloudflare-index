@@ -193,8 +193,9 @@ const STUBS = {
   'use-clipboard-copy': 'export const useClipboard=()=>({copied:false,copy(){}})',
   'crypto-js/sha256': 'export default x=>String(x)',
   'emoji-regex': 'export default ()=>/\p{Emoji}/u',
+  // Headless UI v2 exposes the dialog parts as flat exports; the embed menu is the only user here.
   '@headlessui/react':
-    "const D=p=>p.open?globalThis.React.createElement('div',{'data-dialog':''},p.children):null;D.Panel=p=>globalThis.React.createElement('div',{},p.children);D.Title=p=>globalThis.React.createElement('h2',{},p.children);D.Description=p=>globalThis.React.createElement('div',{},p.children);export const Dialog=D",
+    "const D=p=>p.open?globalThis.React.createElement('div',{'data-dialog':''},p.children):null;export const Dialog=D;export const DialogBackdrop=p=>null;export const DialogPanel=p=>globalThis.React.createElement('div',{},p.children);export const DialogTitle=p=>globalThis.React.createElement('h2',{},p.children);export const Description=p=>globalThis.React.createElement('div',{},p.children);export const Menu=p=>null;export const MenuButton=p=>null;export const MenuItems=p=>null;export const MenuItem=p=>null",
 }
 
 registerHooks({
@@ -264,7 +265,7 @@ const movieFile = (name, extra = {}) => ({
   ...extra,
 })
 
-const mount = (file, asPath) => {
+const mount = async (file, asPath) => {
   globalThis.__asPath = asPath
   let renderer
   act(() => {
@@ -272,6 +273,10 @@ const mount = (file, asPath) => {
       createNodeMock: element => (element.type === 'video' ? videoElement : null),
     })
   })
+  await act(async () => {
+    await new Promise(done => setTimeout(done, 120))
+  })
+
   return renderer
 }
 
@@ -311,7 +316,7 @@ test('an FLV file hands the element to the engine and never gives it a src', asy
   const gate = deferred()
   globalThis.__mpegtsGate = gate.promise
 
-  const renderer = mount(movieFile('clip.flv'), '/dir/clip.flv')
+  const renderer = await mount(movieFile('clip.flv'), '/dir/clip.flv')
   assert.match(markup(renderer), /Loading FLV extension/, 'the engine is imported lazily, so a loading state shows')
 
   gate.resolve()
@@ -325,14 +330,18 @@ test('an FLV file hands the element to the engine and never gives it a src', asy
   assert.deepEqual(player.calls, ['attach', 'load'])
   assert.equal(videoOf(renderer).props.src, undefined, 'a native src would fight the engine for the element')
 
-  renderer.unmount()
+  await act(async () => {
+
+    renderer.unmount()
+
+  })
 })
 
 test('switching from FLV to MP4 never routes the MP4 through the engine', async () => {
   const gate = deferred()
   globalThis.__mpegtsGate = gate.promise
 
-  const renderer = mount(movieFile('clip.flv'), '/dir/clip.flv')
+  const renderer = await mount(movieFile('clip.flv'), '/dir/clip.flv')
   gate.resolve()
   await flush()
   assert.equal(engine.players.length, 1, 'the FLV file is playing through the engine')
@@ -354,7 +363,11 @@ test('switching from FLV to MP4 never routes the MP4 through the engine', async 
   assert.doesNotMatch(tree, /Cannot preview/, 'a leftover engine must not be reported as a stream failure')
   assert.doesNotMatch(tree, /Loading FLV extension/, 'the MP4 is not waiting for an FLV engine')
 
-  renderer.unmount()
+  await act(async () => {
+
+    renderer.unmount()
+
+  })
 })
 
 test('an engine that resolves after the switch is ignored, not attached', async () => {
@@ -363,7 +376,7 @@ test('an engine that resolves after the switch is ignored, not attached', async 
 
   // The FLV file starts the lazy import, and the user switches away before it lands. useAsync
   // must not hand the late result to the MP4 that is on screen by then.
-  const renderer = mount(movieFile('clip.flv'), '/dir/clip.flv')
+  const renderer = await mount(movieFile('clip.flv'), '/dir/clip.flv')
   assert.match(markup(renderer), /Loading FLV extension/)
 
   rerender(renderer, movieFile('movie.mp4'), '/dir/movie.mp4')
@@ -376,18 +389,24 @@ test('an engine that resolves after the switch is ignored, not attached', async 
   assert.equal(videoOf(renderer).props.src, '/api/raw/?path=/dir/movie.mp4')
   assert.doesNotMatch(markup(renderer), /Cannot preview/)
 
-  renderer.unmount()
+  await act(async () => {
+
+    renderer.unmount()
+
+  })
 })
 
 test('an FLV stream error is cleared when the next file is playable', async () => {
   const gate = deferred()
   globalThis.__mpegtsGate = gate.promise
 
-  const renderer = mount(movieFile('broken.flv'), '/dir/broken.flv')
+  const renderer = await mount(movieFile('broken.flv'), '/dir/broken.flv')
   gate.resolve()
   await flush()
 
-  engine.players[0].fail('NetworkError', 'NetworkException')
+  act(() => {
+    engine.players[0].fail('NetworkError', 'NetworkException')
+  })
   await flush()
   assert.match(markup(renderer), /Cannot preview/, 'a dead stream is reported instead of an empty player')
   assert.deepEqual(engine.players[0].calls, ['attach', 'load', 'unload', 'detach', 'destroy'])
@@ -398,14 +417,18 @@ test('an FLV stream error is cleared when the next file is playable', async () =
   assert.doesNotMatch(markup(renderer), /Cannot preview/, 'the verdict belonged to the previous file')
   assert.equal(videoOf(renderer).props.src, '/api/raw/?path=/dir/movie.mp4')
 
-  renderer.unmount()
+  await act(async () => {
+
+    renderer.unmount()
+
+  })
 })
 
 test('changing the FLV source tears the old player down before starting the new one', async () => {
   const gate = deferred()
   globalThis.__mpegtsGate = gate.promise
 
-  const renderer = mount(movieFile('first.flv'), '/dir/first.flv')
+  const renderer = await mount(movieFile('first.flv'), '/dir/first.flv')
   gate.resolve()
   await flush()
   assert.equal(engine.players.length, 1)
@@ -419,14 +442,18 @@ test('changing the FLV source tears the old player down before starting the new 
   assert.equal(engine.players[1].source.url, '/api/raw/?path=/dir/second.flv')
   assert.equal(engine.players[0].listeners.error.length, 0, 'the dead player keeps no listener')
 
-  renderer.unmount()
+  await act(async () => {
+
+    renderer.unmount()
+
+  })
 })
 
 test('unmounting destroys the player and drops the error listener', async () => {
   const gate = deferred()
   globalThis.__mpegtsGate = gate.promise
 
-  const renderer = mount(movieFile('clip.flv'), '/dir/clip.flv')
+  const renderer = await mount(movieFile('clip.flv'), '/dir/clip.flv')
   gate.resolve()
   await flush()
   const player = engine.players[0]
@@ -447,7 +474,7 @@ test('a caption response that is not a blob is dropped instead of rejecting', as
   // URL.createObjectURL throws on it, and that throw used to escape as an unhandled rejection.
   globalThis.__axiosGet = () => Promise.resolve({ data: '' })
 
-  const renderer = mount(movieFile('movie.mp4'), '/dir/movie.mp4')
+  const renderer = await mount(movieFile('movie.mp4'), '/dir/movie.mp4')
   await flush(10)
 
   assert.equal(createdBlobUrls.length, 0, 'nothing may be allocated for an unusable response')
@@ -455,24 +482,32 @@ test('a caption response that is not a blob is dropped instead of rejecting', as
   assert.equal(videoOf(renderer).props.src, '/api/raw/?path=/dir/movie.mp4', 'the video still plays')
   assert.deepEqual(unhandled, [], 'the component must not surface an unhandled rejection')
 
-  renderer.unmount()
+  await act(async () => {
+
+    renderer.unmount()
+
+  })
 })
 
 test('a failing caption request leaves the video playing', async () => {
   globalThis.__axiosGet = () => Promise.reject(new Error('404'))
 
-  const renderer = mount(movieFile('movie.mp4'), '/dir/movie.mp4')
+  const renderer = await mount(movieFile('movie.mp4'), '/dir/movie.mp4')
   await flush(10)
 
   assert.equal(renderer.root.findAllByType('track').length, 0)
   assert.equal(videoOf(renderer).props.src, '/api/raw/?path=/dir/movie.mp4')
   assert.deepEqual(unhandled, [])
 
-  renderer.unmount()
+  await act(async () => {
+
+    renderer.unmount()
+
+  })
 })
 
 test('a caption that loads becomes a blob URL and is revoked exactly once', async () => {
-  const renderer = mount(movieFile('movie.mp4'), '/dir/movie.mp4')
+  const renderer = await mount(movieFile('movie.mp4'), '/dir/movie.mp4')
   await flush(10)
 
   const tracks = renderer.root.findAllByType('track')
@@ -490,7 +525,7 @@ test('a caption response arriving after unmount allocates nothing', async () => 
   const gate = deferred()
   globalThis.__axiosGet = () => gate.promise
 
-  const renderer = mount(movieFile('movie.mp4'), '/dir/movie.mp4')
+  const renderer = await mount(movieFile('movie.mp4'), '/dir/movie.mp4')
   act(() => renderer.unmount())
 
   gate.resolve({ data: new Blob(['WEBVTT'], { type: 'text/vtt' }) })
@@ -577,7 +612,7 @@ const detachingEngine = () => {
 }
 
 /** Mounts the real preview against observable media elements. */
-const mountObservable = (file, asPath) => {
+const mountObservable = async (file, asPath) => {
   globalThis.__asPath = asPath
   let renderer
   act(() => {
@@ -585,6 +620,10 @@ const mountObservable = (file, asPath) => {
       createNodeMock: element => (element.type === 'video' ? makeMediaNode() : null),
     })
   })
+  await act(async () => {
+    await new Promise(done => setTimeout(done, 120))
+  })
+
   return renderer
 }
 
@@ -596,7 +635,7 @@ test('a source change gives the new file its own media element', async () => {
   globalThis.__mpegtsEngine = detach
 
   try {
-    const renderer = mountObservable(movieFile('clip.flv'), '/dir/clip.flv')
+    const renderer = await mountObservable(movieFile('clip.flv'), '/dir/clip.flv')
     await flush()
 
     assert.equal(detach.players.length, 1, 'the FLV file plays through the engine')
@@ -621,7 +660,11 @@ test('a source change gives the new file its own media element', async () => {
       'the new element keeps the mp4 source the old teardown would have wiped'
     )
 
-    renderer.unmount()
+    await act(async () => {
+
+      renderer.unmount()
+
+    })
   } finally {
     globalThis.__mpegtsEngine = engine
   }
@@ -669,5 +712,9 @@ test('a controlled teardown without a key wipes the new element, so the isolatio
   assert.deepEqual(node.writes, ['/api/raw/?path=/dir/movie.mp4', ''], 'the src was assigned, then cleared')
   assert.equal(node.src, undefined, 'the unkeyed element lost the mp4 source: this is the defect')
 
-  renderer.unmount()
+  await act(async () => {
+
+    renderer.unmount()
+
+  })
 })

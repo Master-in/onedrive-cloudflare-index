@@ -1,5 +1,5 @@
 import { useRef, useState, useSyncExternalStore } from 'react'
-import { Dialog, Menu } from '@headlessui/react'
+import { Description, DialogTitle, Menu, MenuButton, MenuItem, MenuItems } from '@headlessui/react'
 import { FontAwesomeIcon } from '@fortawesome/react-fontawesome'
 import type { IconName } from '@fortawesome/fontawesome-svg-core'
 import { faEllipsis } from '@fortawesome/free-solid-svg-icons'
@@ -74,35 +74,35 @@ export default function Navbar() {
           <SwitchLang />
           {Boolean(siteConfig.links.length || siteConfig.email || tokenPresent) && (
             <Menu as="div" className="mi-popover">
-              <Menu.Button className="mi-icon-button" title={t('Actions')} aria-label={t('Actions')}>
+              <MenuButton className="mi-icon-button" title={t('Actions')} aria-label={t('Actions')}>
                 <FontAwesomeIcon icon={faEllipsis} />
-              </Menu.Button>
-              <Menu.Items className="mi-menu">
+              </MenuButton>
+              <MenuItems className="mi-menu">
                 {siteConfig.links.map(link => (
-                  <Menu.Item key={link.link}>
-                    {({ active }) => <a data-active={active} href={link.link} target="_blank" rel="noopener noreferrer">
+                  <MenuItem key={link.link}>
+                    {({ focus }) => <a data-active={focus} href={link.link} target="_blank" rel="noopener noreferrer">
                       <FontAwesomeIcon icon={['fab', link.name.toLowerCase() as IconName]} />{t(link.name)}
                     </a>}
-                  </Menu.Item>
+                  </MenuItem>
                 ))}
-                {siteConfig.email && <Menu.Item>{({ active }) => <a data-active={active} href={siteConfig.email}>
+                {siteConfig.email && <MenuItem>{({ focus }) => <a data-active={focus} href={siteConfig.email}>
                   <FontAwesomeIcon icon={['far', 'envelope']} />{t('Email')}
-                </a>}</Menu.Item>}
-                {tokenPresent && <Menu.Item>{({ active }) => <button data-active={active} type="button" onClick={() => setDialog('logout')}>
+                </a>}</MenuItem>}
+                {tokenPresent && <MenuItem>{({ focus }) => <button data-active={focus} type="button" onClick={() => setDialog('logout')}>
                   <FontAwesomeIcon icon="sign-out-alt" />{t('Logout')}
-                </button>}</Menu.Item>}
-              </Menu.Items>
+                </button>}</MenuItem>}
+              </MenuItems>
             </Menu>
           )}
         </div>
       </div>
       {dialog === 'search' && <SearchModal onClose={() => setDialog(null)} />}
       <ShellDialog open={dialog === 'logout'} onClose={() => setDialog(null)} initialFocus={cancelRef}>
-        <Dialog.Title className="mi-dialog-title">{t('Clear all tokens?')}</Dialog.Title>
-        <Dialog.Description className="mi-description">
+        <DialogTitle className="mi-dialog-title">{t('Clear all tokens?')}</DialogTitle>
+        <Description className="mi-description">
           {t('These tokens are used to authenticate yourself into password protected folders, ') +
             t('clearing them means that you will need to re-enter the passwords again.')}
-        </Dialog.Description>
+        </Description>
         <ul className="mi-token-list">
           {siteConfig.protectedRoutes.map(route => <li key={route}><FontAwesomeIcon icon="key" />{route}</li>)}
         </ul>

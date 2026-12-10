@@ -1,4 +1,4 @@
-import { Menu } from '@headlessui/react'
+import { Menu, MenuButton, MenuItem, MenuItems } from '@headlessui/react'
 import { FontAwesomeIcon } from '@fortawesome/react-fontawesome'
 import { useTranslation } from 'next-i18next'
 import Link from 'next/link'
@@ -17,23 +17,23 @@ export default function SwitchLang() {
 
   return (
     <Menu as="div" className="mi-popover">
-      <Menu.Button className="mi-icon-button" aria-label={t('Language')} title={t('Language')}>
+      <MenuButton className="mi-icon-button" aria-label={t('Language')} title={t('Language')}>
         <FontAwesomeIcon icon="language" />
-      </Menu.Button>
-      <Menu.Items className="mi-menu">
+      </MenuButton>
+      <MenuItems className="mi-menu">
         {locales?.map(code => (
-          <Menu.Item key={code}>
-            {({ active }) => (
-              <Link href={{ pathname, query }} as={asPath} locale={code} lang={code} data-active={active}
+          <MenuItem key={code}>
+            {({ focus }) => (
+              <Link href={{ pathname, query }} as={asPath} locale={code} lang={code} data-active={focus}
                 aria-current={locale === code ? 'true' : undefined}
                 onClick={() => setCookie('NEXT_LOCALE', code, { path: '/' })}>
                 <span>{names[code] || code}</span>
                 {locale === code && <FontAwesomeIcon className="ml-auto" icon="check" />}
               </Link>
             )}
-          </Menu.Item>
+          </MenuItem>
         ))}
-      </Menu.Items>
+      </MenuItems>
     </Menu>
   )
 }

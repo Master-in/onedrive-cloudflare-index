@@ -1,4 +1,4 @@
-import { FC, CSSProperties, ReactNode } from 'react'
+import { ComponentPropsWithoutRef, FC } from 'react'
 import ReactMarkdown from 'react-markdown'
 import remarkGfm from 'remark-gfm'
 import remarkMath from 'remark-math'
@@ -39,57 +39,27 @@ const MarkdownPreview: FC<{
   // Check if the image is relative path instead of a absolute url
   const isUrlAbsolute = (url: string | string[]) => url.indexOf('://') > 0 || url.indexOf('//') === 0
   // Custom renderer:
+  // react-markdown v8 hands each renderer the intrinsic element attributes together with
+  // its own node metadata, and the img src attribute is typed to allow a Blob as well.
   const customRenderer = {
     // img: to render images in markdown with relative file paths
-    img: ({
-      alt,
-      src,
-      title,
-      width,
-      height,
-      style,
-    }: {
-      alt?: string
-      src?: string
-      title?: string
-      width?: string | number
-      height?: string | number
-      style?: CSSProperties
-    }) => {
+    img: ({ alt, src, title, width, height, style }: ComponentPropsWithoutRef<'img'> & { node?: unknown }) => {
+      const imageSrc =
+        typeof src !== 'string' ? undefined : isUrlAbsolute(src) ? src : getRawLink(`${parentPath}/${src}`, hashedToken)
       return (
         // eslint-disable-next-line @next/next/no-img-element
-        <img
-          alt={alt}
-          src={isUrlAbsolute(src as string) ? src : getRawLink(`${parentPath}/${src}`, hashedToken)}
-          title={title}
-          width={width}
-          height={height}
-          style={style}
-        />
+        <img alt={alt} src={imageSrc} title={title} width={width} height={height} style={style} />
       )
     },
     // code: to render code blocks with react-syntax-highlighter
-    code({
-      className,
-      children,
-      inline,
-      ...props
-    }: {
-      className?: string | undefined
-      children: ReactNode
-      inline?: boolean
-    }) {
+    code({ className, children, inline }: ComponentPropsWithoutRef<'code'> & { node?: unknown; inline?: boolean }) {
       if (inline) {
-        return (
-          <code className={className} {...props}>
-            {children}
-          </code>
-        )
+        return <code className={className}>{children}</code>
       }
 
       const match = /language-(\w+)/.exec(className || '')
       return (
-        <SyntaxHighlighter language={match ? match[1] : 'language-text'} style={tomorrowNight} PreTag="div" {...props}>
+        <SyntaxHighlighter language={match ? match[1] : 'language-text'} style={tomorrowNight} PreTag="div">
           {String(children).replace(/\n$/, '')}
         </SyntaxHighlighter>
       )

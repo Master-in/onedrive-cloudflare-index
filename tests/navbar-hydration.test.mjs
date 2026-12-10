@@ -21,7 +21,8 @@ const STUBS = {
   'next-i18next': 'export const useTranslation=()=>({t:(k)=>k});export const Trans=p=>p.i18nKey;export const serverSideTranslations=async()=>({})',
   'react-hot-toast': 'const f=()=>{};export default {success:f,error:f,loading:f,dismiss:f};export const Toaster=()=>null',
   'react-hotkeys-hook': 'export const useHotkeys=()=>{}',
-  '@headlessui/react': 'export const Menu=()=>null;export const Dialog=()=>null;Menu.Button=()=>null;Menu.Items=()=>null;Menu.Item=()=>null;Dialog.Title=()=>null;Dialog.Description=()=>null;Dialog.Panel=()=>null',
+  // Headless UI v2 exposes the parts as flat exports instead of compound children.
+  '@headlessui/react': 'export const Menu=()=>null;export const MenuButton=()=>null;export const MenuItems=()=>null;export const MenuItem=()=>null;export const Dialog=()=>null;export const DialogBackdrop=()=>null;export const DialogPanel=()=>null;export const DialogTitle=()=>null;export const Description=()=>null',
   '@fortawesome/react-fontawesome': 'export const FontAwesomeIcon=()=>null',
   '@fortawesome/free-solid-svg-icons': 'export const faEllipsis={}',
   // Only the children are isolated: Navbar itself runs for real.

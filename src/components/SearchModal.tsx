@@ -1,7 +1,7 @@
 import axios from 'axios'
 import useSWR from 'swr'
 import { useEffect, useRef, useState } from 'react'
-import { Dialog } from '@headlessui/react'
+import { DialogTitle } from '@headlessui/react'
 import { FontAwesomeIcon } from '@fortawesome/react-fontawesome'
 import { faXmark } from '@fortawesome/free-solid-svg-icons'
 import { useTranslation } from 'next-i18next'
@@ -65,7 +65,7 @@ export default function SearchModal({ onClose }: { onClose: () => void }) {
   return (
     <ShellDialog open onClose={onClose} initialFocus={inputRef} wide>
       <div className="mi-panel-heading">
-        <Dialog.Title className="mi-dialog-title">{t('Search files')}</Dialog.Title>
+        <DialogTitle className="mi-dialog-title">{t('Search files')}</DialogTitle>
         <button type="button" className="mi-icon-button" aria-label={t('Cancel')} onClick={onClose}><FontAwesomeIcon icon={faXmark} /></button>
       </div>
       <label className="mi-search-field">

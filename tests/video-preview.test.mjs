@@ -136,21 +136,44 @@ const movieFile = (name, extra = {}) => ({
   ...extra,
 })
 
+const mounted = []
+
 const render = (file, asPath) => {
   globalThis.__asPath = asPath
   let tree
   act(() => {
     tree = TestRenderer.create(React.createElement(VideoPreview, { file }))
   })
+  mounted.push(tree)
   return tree
 }
 
+/**
+ * The player mounts its media element in an effect and then resolves a promise that updates state.
+ * That update lands after the render act has returned, and React 19 reports an update outside act
+ * for it. A macrotask inside act covers the promise, so the update is observed the way a browser
+ * observes it instead of being filtered out of the log.
+ */
+// A mounted player keeps resolving its media promise after the assertion ran. Unmounting inside
+// act ends that work inside the act scope, so a later test never sees an out-of-act update.
+test.afterEach(async () => {
+  await act(async () => {
+    for (const tree of mounted.splice(0)) tree.unmount()
+    await new Promise(done => setTimeout(done, 0))
+  })
+})
+const settle = async () => {
+  await act(async () => {
+    await new Promise(done => setTimeout(done, 150))
+  })
+}
+
 /** getStoredToken() reads window.location and localStorage once a window exists. */
-const withBrowser = fn => {
+const withBrowser = async fn => {
   globalThis.window = { location: { origin: 'http://localhost', hostname: 'localhost', open() {} } }
   globalThis.localStorage = { getItem: () => JSON.stringify('hunter2') }
   try {
-    return fn()
+    return await fn()
   } finally {
     delete globalThis.window
     delete globalThis.localStorage
@@ -198,8 +221,9 @@ const skin = tree => {
   return node
 }
 
-test('the real Video.js skin renders the player, the source and the poster', () => {
+test('the real Video.js skin renders the player, the source and the poster', async () => {
   const tree = render(movieFile('movie.mp4'), '/dir/movie.mp4')
+  await settle()
 
   assert.equal(skin(tree).props['aria-label'], 'Media player')
   assert.equal(queryOf(video(tree).props.src).get('path'), '/dir/movie.mp4')
@@ -214,24 +238,29 @@ test('the real Video.js skin renders the player, the source and the poster', () 
   assert.doesNotMatch(html(tree), /plyr/i, 'the old player must be gone')
 })
 
-test('the aspect ratio comes from the file metadata', () => {
-  assert.equal(skin(render(movieFile('wide.mp4'), '/dir/wide.mp4')).props.style.aspectRatio, '1920 / 1080')
+test('the aspect ratio comes from the file metadata', async () => {
+  const wide = render(movieFile('wide.mp4'), '/dir/wide.mp4')
+  await settle()
+  assert.equal(skin(wide).props.style.aspectRatio, '1920 / 1080')
+
+  const broken = render(movieFile('broken.mp4', { video: { width: 0, height: -1 } }), '/dir/broken.mp4')
+  await settle()
   assert.equal(
-    skin(render(movieFile('broken.mp4', { video: { width: 0, height: -1 } }), '/dir/broken.mp4')).props.style
-      .aspectRatio,
+    skin(broken).props.style.aspectRatio,
     '16 / 9',
     'unusable dimensions fall back to 16:9 rather than emitting "0 / -1"'
   )
-  assert.equal(
-    skin(render(movieFile('nometa.mp4', { video: undefined }), '/dir/nometa.mp4')).props.style.aspectRatio,
-    '16 / 9'
-  )
+
+  const noMeta = render(movieFile('nometa.mp4', { video: undefined }), '/dir/nometa.mp4')
+  await settle()
+  assert.equal(skin(noMeta).props.style.aspectRatio, '16 / 9')
 })
 
-test('a name with a space, a plus, an ampersand and a hash survives intact', () => {
+test('a name with a space, a plus, an ampersand and a hash survives intact', async () => {
   const name = 'a+b&c#d 100%2F.mp4'
   const asPath = '/' + ['dir', name].map(encodeURIComponent).join('/')
   const tree = render(movieFile(name), asPath)
+  await settle()
 
   const raw = queryOf(video(tree).props.src)
   assert.equal(raw.get('path'), '/dir/' + name, 'the server must recover the exact file name')
@@ -241,22 +270,25 @@ test('a name with a space, a plus, an ampersand and a hash survives intact', () 
   assert.equal(thumb.get('path'), '/dir/' + name)
 })
 
-test('a non-ASCII path is transported without loss', () => {
+test('a non-ASCII path is transported without loss', async () => {
   const name = '视频 01.mp4'
   const asPath = '/' + ['个人 文件', name].map(encodeURIComponent).join('/')
   const tree = render(movieFile(name), asPath)
+  await settle()
 
   assert.equal(queryOf(video(tree).props.src).get('path'), '/个人 文件/' + name)
 })
 
-test('the address bar query and fragment never end up in the file name', () => {
+test('the address bar query and fragment never end up in the file name', async () => {
   const tree = render(movieFile('movie.mp4'), '/dir/movie.mp4?autoplay=1#t=30')
+  await settle()
   assert.equal(queryOf(video(tree).props.src).get('path'), '/dir/movie.mp4')
 })
 
-test('a protected route carries the hashed token on every request', () => {
-  withBrowser(() => {
+test('a protected route carries the hashed token on every request', async () => {
+  await withBrowser(async () => {
     const tree = render(movieFile('movie.mp4'), '/private/movie.mp4')
+    await settle()
 
     const raw = queryOf(video(tree).props.src)
     assert.equal(raw.get('path'), '/private/movie.mp4')
@@ -269,16 +301,18 @@ test('a protected route carries the hashed token on every request', () => {
   })
 })
 
-test('captions are never linked directly: the player receives a blob URL or nothing', () => {
+test('captions are never linked directly: the player receives a blob URL or nothing', async () => {
   const tree = render(movieFile('movie.mp4'), '/dir/movie.mp4')
+  await settle()
   // The .vtt sits behind the same redirect the video uses, so a <track src> cannot point at
   // it. Nothing is attached until the fetch resolves, which a mounted first render never reaches.
   assert.equal(hosts(tree, 'track').length, 0, 'no track may be rendered before the blob URL exists')
   assert.doesNotMatch(html(tree), /\.vtt/, 'the raw subtitle URL must not leak into the markup')
 })
 
-test('an FLV source waits for the engine and the surface never gives it a native src', () => {
+test('an FLV source waits for the engine and the surface never gives it a native src', async () => {
   const tree = render(movieFile('clip.flv'), '/dir/clip.flv')
+  await settle()
   assert.match(text(tree), /Loading FLV extension\.\.\./, 'the engine is loaded lazily, so a loading state shows')
   assert.equal(hosts(tree, 'video').length, 0, 'no element is handed out before the engine exists')
 
@@ -324,9 +358,10 @@ test('an FLV source waits for the engine and the surface never gives it a native
   assert.match(video(mp4Surface).props.src, /^\/api\/raw\/\?path=\/dir\/movie\.mp4/, 'an MP4 streams natively')
 })
 
-test('the download and external-player buttons keep working', () => {
-  withBrowser(() => {
+test('the download and external-player buttons keep working', async () => {
+  await withBrowser(async () => {
     const tree = render(movieFile('movie.mp4'), '/dir/movie.mp4')
+    await settle()
     const labels = hosts(tree, 'button').map(instanceText)
     for (const label of ['Download', 'Copy direct link', 'Customise link', 'IINA', 'VLC', 'PotPlayer', 'nPlayer']) {
       assert.ok(labels.includes(label), 'expected the ' + label + ' button, saw ' + JSON.stringify(labels))
@@ -334,7 +369,7 @@ test('the download and external-player buttons keep working', () => {
   })
 })
 
-test('the skin stylesheet is served from our own vendor path, not imported', () => {
+test('the skin stylesheet is served from our own vendor path, not imported', async () => {
   const source = readFileSync(
     fileURLToPath(new URL('../src/components/previews/VideoPreview.tsx', import.meta.url)),
     'utf8'
@@ -347,6 +382,8 @@ test('the skin stylesheet is served from our own vendor path, not imported', () 
   assert.match(source, /const SKIN_HREF = '\/vendor\/videojs\/react-10\.8\.0\/skin\.css'/)
 
   const tree = render(movieFile('movie.mp4'), '/dir/movie.mp4')
+
+  await settle()
   const links = hosts(tree, 'link').filter(node => node.props.rel === 'stylesheet')
   assert.equal(links.length, 1, 'the stylesheet must be linked exactly once')
   assert.equal(links[0].props.href, '/vendor/videojs/react-10.8.0/skin.css')
@@ -358,7 +395,7 @@ test('the skin stylesheet is served from our own vendor path, not imported', () 
   assert.doesNotMatch(css, /url\(|@import/, 'it must not pull in anything the browser cannot fetch')
 })
 
-test('the player packages are wired through the lazy boundary only', () => {
+test('the player packages are wired through the lazy boundary only', async () => {
   assert.ok(players.includes('@videojs/react/video'), 'the preset must be used')
   assert.ok(!players.includes('plyr') && !players.includes('plyr-react'), 'the old player must be gone')
 })

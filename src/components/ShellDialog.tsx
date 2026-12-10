@@ -1,19 +1,23 @@
 import type { ReactNode, RefObject } from 'react'
-import { Dialog } from '@headlessui/react'
+import { Dialog, DialogBackdrop, DialogPanel } from '@headlessui/react'
 
-/** The panel traps focus; clicking the scrim or pressing Escape returns focus to the opener. */
+/**
+ * The panel traps focus; clicking the backdrop or pressing Escape returns focus to the
+ * opener. Headless UI v2 renders the dialog through a portal and its initialFocus prop takes
+ * the same mutable ref shape returned by useRef<HTMLElement | null>(null).
+ */
 export default function ShellDialog({ open, onClose, initialFocus, children, wide = false }: {
   open: boolean
   onClose: () => void
-  initialFocus?: RefObject<HTMLElement>
+  initialFocus?: RefObject<HTMLElement | null>
   children: ReactNode
   wide?: boolean
 }) {
   return (
     <Dialog open={open} onClose={onClose} initialFocus={initialFocus} className="mi-dialog">
-      <div className="mi-scrim" aria-hidden="true" />
+      <DialogBackdrop className="mi-scrim" />
       <div className="mi-dialog-layout">
-        <Dialog.Panel className={wide ? 'mi-panel mi-panel-wide' : 'mi-panel'}>{children}</Dialog.Panel>
+        <DialogPanel className={wide ? 'mi-panel mi-panel-wide' : 'mi-panel'}>{children}</DialogPanel>
       </div>
     </Dialog>
   )

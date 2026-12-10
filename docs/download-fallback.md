@@ -85,18 +85,22 @@ form is the fallback there.
 | directory-error-state | 9 |
 | directory-fetch-to-render | 7 |
 | **flv-stream** | **8** |
+| fontawesome-v3 | 3 |
 | frontend-render | 6 |
 | **graph-download-transport** | **6** |
+| headlessui-v2-usage | 5 |
 | hooks-hydration | 4 |
 | i18n-inlined-backend | 5 |
 | i18n-locale-chain | 18 |
 | i18n-locales | 6 |
+| markdown-preview-renderers | 3 |
 | navbar-hydration | 1 |
 | next-config-worker-threads | 8 |
 | oauth-setup | 5 |
 | preview-client-boundary | 5 |
 | **raw-download-fallback** | **16** |
 | **subtitle-track** | **6** |
+| system-theme | 6 |
 | toolchain-lockfile | 5 |
 | url-preview-open | 7 |
 | **vendor-assets** | **6** |
@@ -105,7 +109,7 @@ form is the fallback there.
 | worker-deploy-config | 7 |
 | worker-runtime-boundary | 8 |
 | wrangler-spawn | 11 |
-| **total** | **213 assertions: 213 pass, 0 fail, 0 skipped after a build; 7 skip on a clean checkout** |
+| **total** | **230 assertions: 230 pass, 0 fail, 0 skipped after a build; 7 skip on a clean checkout** |
 
 The 7 build-artifact assertions need a completed local build to inspect. They are counted as skipped when no
 build is present, never as passing.
