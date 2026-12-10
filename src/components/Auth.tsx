@@ -1,4 +1,5 @@
 import { FontAwesomeIcon } from '@fortawesome/react-fontawesome'
+import { faArrowRight, faKey } from '@fortawesome/free-solid-svg-icons'
 import { useRouter } from 'next/router'
 import { useState } from 'react'
 import { useTranslation } from 'next-i18next'
@@ -14,7 +15,7 @@ export default function Auth({ redirect }: { redirect: string }) {
   return (
     <section className={styles.state}>
       <span className={styles.stateIcon}>
-        <FontAwesomeIcon icon="key" />
+        <FontAwesomeIcon icon={faKey} />
       </span>
       <h2>
         <label htmlFor="folder-password">{t('Enter Password')}</label>
@@ -42,7 +43,7 @@ export default function Auth({ redirect }: { redirect: string }) {
           onChange={event => setToken(event.target.value)}
         />
         <button className={[styles.button, styles.primary].join(' ')} type="submit" aria-label={t('Enter Password')}>
-          <FontAwesomeIcon icon="arrow-right" />
+          <FontAwesomeIcon icon={faArrowRight} />
         </button>
       </form>
     </section>

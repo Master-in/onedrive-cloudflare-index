@@ -2,6 +2,7 @@ import type { OdFileObject } from '../../types'
 import { FC, useState } from 'react'
 
 import { FontAwesomeIcon } from '@fortawesome/react-fontawesome'
+import { faMusic } from '@fortawesome/free-solid-svg-icons'
 import { useTranslation } from 'next-i18next'
 import { useRouter } from 'next/router'
 
@@ -62,7 +63,7 @@ const AudioPreview: FC<{ file: OdFileObject }> = ({ file }) => {
             ) : (
               <FontAwesomeIcon
                 className={`z-10 h-5 w-5 ${playerStatus === PlayerState.Playing ? 'animate-spin' : ''}`}
-                icon="music"
+                icon={faMusic}
                 size="2x"
               />
             )}

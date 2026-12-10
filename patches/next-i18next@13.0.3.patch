@@ -26,12 +26,26 @@ diff --git a/dist/commonjs/createClient/node.js b/dist/commonjs/createClient/nod
  function ownKeys(object, enumerableOnly) { var keys = Object.keys(object); if (Object.getOwnPropertySymbols) { var symbols = Object.getOwnPropertySymbols(object); enumerableOnly && (symbols = symbols.filter(function (sym) { return Object.getOwnPropertyDescriptor(object, sym).enumerable; })), keys.push.apply(keys, symbols); } return keys; }
  function _objectSpread(target) { for (var i = 1; i < arguments.length; i++) { var source = null != arguments[i] ? arguments[i] : {}; i % 2 ? ownKeys(Object(source), !0).forEach(function (key) { (0, _defineProperty2["default"])(target, key, source[key]); }) : Object.getOwnPropertyDescriptors ? Object.defineProperties(target, Object.getOwnPropertyDescriptors(source)) : ownKeys(Object(source)).forEach(function (key) { Object.defineProperty(target, key, Object.getOwnPropertyDescriptor(source, key)); }); } return target; }
  var globalInstance;
-@@ -60,4 +76,4 @@
- };
- exports["default"] = _default;
- module.exports = exports.default;
--module.exports.default = exports.default;
-+module.exports.default = exports.default;
+@@ -33,6 +49,19 @@
+     instance = globalInstance.cloneInstance(_objectSpread(_objectSpread({}, config), {}, {
+       initImmediate: false
+     }));
++
++    // Patched: i18next's cloneInstance copies only store/services/language and never seeds the
++    // ResourceStore from the clone options (i18next.js builds a store from options.resources only
++    // when !isClone), so a reused server instance keeps the first request's bundles. Re-add this
++    // request's bundles with deep + overwrite or later locales fall back to the first locale.
++    if (config.resources) {
++      Object.keys(config.resources).forEach(function (lng) {
++        var bundle = config.resources[lng] || {};
++        Object.keys(bundle).forEach(function (ns) {
++          if (bundle[ns]) instance.addResourceBundle(lng, ns, bundle[ns], true, true);
++        });
++      });
++    }
+   }
+   var initPromise;
+   if (!instance.isInitialized) {
 diff --git a/dist/es/createClient/node.js b/dist/es/createClient/node.js
 --- a/dist/es/createClient/node.js
 +++ b/dist/es/createClient/node.js
@@ -56,12 +70,26 @@ diff --git a/dist/es/createClient/node.js b/dist/es/createClient/node.js
  let globalInstance;
  export default (config => {
    if (config.ns === undefined) config.ns = [];
-@@ -31,4 +45,4 @@
-     i18n: instance,
-     initPromise
-   };
--});
-+});
+@@ -12,6 +26,19 @@
+       ...config,
+       initImmediate: false
+     });
++
++    // Patched: i18next's cloneInstance copies only store/services/language and never seeds the
++    // ResourceStore from the clone options (i18next.js builds a store from options.resources only
++    // when !isClone), so a reused server instance keeps the first request's bundles. Re-add this
++    // request's bundles with deep + overwrite or later locales fall back to the first locale.
++    if (config.resources) {
++      for (const lng of Object.keys(config.resources)) {
++        const bundle = config.resources[lng] || {};
++        for (const ns of Object.keys(bundle)) {
++          if (bundle[ns]) instance.addResourceBundle(lng, ns, bundle[ns], true, true);
++        }
++      }
++    }
+   }
+   let initPromise;
+   if (!instance.isInitialized) {
 diff --git a/dist/esm/createClient/node.js b/dist/esm/createClient/node.js
 --- a/dist/esm/createClient/node.js
 +++ b/dist/esm/createClient/node.js
@@ -88,9 +116,23 @@ diff --git a/dist/esm/createClient/node.js b/dist/esm/createClient/node.js
  var globalInstance;
  export default (function (config) {
    if (config.ns === undefined) config.ns = [];
-@@ -38,4 +52,4 @@
-     i18n: instance,
-     initPromise: initPromise
-   };
--});
-+});
+@@ -14,6 +28,19 @@
+     instance = globalInstance.cloneInstance(_objectSpread(_objectSpread({}, config), {}, {
+       initImmediate: false
+     }));
++
++    // Patched: i18next's cloneInstance copies only store/services/language and never seeds the
++    // ResourceStore from the clone options (i18next.js builds a store from options.resources only
++    // when !isClone), so a reused server instance keeps the first request's bundles. Re-add this
++    // request's bundles with deep + overwrite or later locales fall back to the first locale.
++    if (config.resources) {
++      Object.keys(config.resources).forEach(function (lng) {
++        var bundle = config.resources[lng] || {};
++        Object.keys(bundle).forEach(function (ns) {
++          if (bundle[ns]) instance.addResourceBundle(lng, ns, bundle[ns], true, true);
++        });
++      });
++    }
+   }
+   var initPromise;
+   if (!instance.isInitialized) {

@@ -2,6 +2,8 @@ import Head from 'next/head'
 import Image from 'next/image'
 import { useRouter } from 'next/router'
 import { FontAwesomeIcon } from '@fortawesome/react-fontawesome'
+import { faCheckCircle } from '@fortawesome/free-regular-svg-icons'
+import { faArrowLeft, faExclamationCircle, faHome } from '@fortawesome/free-solid-svg-icons'
 import { useTranslation, Trans } from 'next-i18next'
 import { serverSideTranslations } from '../../utils/i18nServer'
 
@@ -42,7 +44,7 @@ export default function OAuthStep3({ completed }: { completed: boolean }) {
             {completed ? (
               <div>
                 <p className="py-1 font-medium">
-                  <FontAwesomeIcon icon={['far', 'check-circle']} className="mr-1 text-green-500" />
+                  <FontAwesomeIcon icon={faCheckCircle} className="mr-1 text-green-500" />
                   {t('Success! The server exchanged the code and stored the tokens.')}
                 </p>
                 <p className="py-1 text-sm">
@@ -52,14 +54,14 @@ export default function OAuthStep3({ completed }: { completed: boolean }) {
                 </p>
                 <div className="mb-2 mt-6 text-right">
                   <button className="mi-button mi-primary ml-auto" onClick={() => router.push('/')}>
-                    <span>{t('Return home')}</span> <FontAwesomeIcon icon="home" />
+                    <span>{t('Return home')}</span> <FontAwesomeIcon icon={faHome} />
                   </button>
                 </div>
               </div>
             ) : (
               <div>
                 <p className="py-1 font-medium text-red-500">
-                  <FontAwesomeIcon icon="exclamation-circle" className="mr-1" />
+                  <FontAwesomeIcon icon={faExclamationCircle} className="mr-1" />
                   {t('Setup was not completed.')}
                 </p>
                 <p className="py-1 text-sm">
@@ -72,7 +74,7 @@ export default function OAuthStep3({ completed }: { completed: boolean }) {
                     className="mi-button mi-primary ml-auto"
                     onClick={() => router.push('/onedrive-vercel-index-oauth/step-2')}
                   >
-                    <FontAwesomeIcon icon="arrow-left" /> <span>{t('Restart')}</span>
+                    <FontAwesomeIcon icon={faArrowLeft} /> <span>{t('Restart')}</span>
                   </button>
                 </div>
               </div>

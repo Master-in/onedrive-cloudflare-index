@@ -3,7 +3,8 @@ import useSWR from 'swr'
 import { useEffect, useRef, useState } from 'react'
 import { DialogTitle } from '@headlessui/react'
 import { FontAwesomeIcon } from '@fortawesome/react-fontawesome'
-import { faXmark } from '@fortawesome/free-solid-svg-icons'
+import { faFolder } from '@fortawesome/free-regular-svg-icons'
+import { faSearch, faXmark } from '@fortawesome/free-solid-svg-icons'
 import { useTranslation } from 'next-i18next'
 import Link from 'next/link'
 
@@ -40,7 +41,7 @@ function SearchResult({ result, onClose }: { result: OdSearchResult[number]; onC
   const href = resolvedParent ? getResultPath(resolvedParent, data?.name || result.name) : null
   const detail = href ? decodeURIComponent(href) : error || resolvedParent || data ? t('Unavailable') : t('Loading ...')
   const content = <>
-    <span className="mi-result-icon"><FontAwesomeIcon icon={result.file ? getFileIcon(result.name) : ['far', 'folder']} /></span>
+    <span className="mi-result-icon"><FontAwesomeIcon icon={result.file ? getFileIcon(result.name) : faFolder} /></span>
     <span className="mi-result-copy"><strong>{result.name}</strong><small>{detail}</small></span>
   </>
   return href ? (
@@ -69,7 +70,7 @@ export default function SearchModal({ onClose }: { onClose: () => void }) {
         <button type="button" className="mi-icon-button" aria-label={t('Cancel')} onClick={onClose}><FontAwesomeIcon icon={faXmark} /></button>
       </div>
       <label className="mi-search-field">
-        <FontAwesomeIcon icon="search" />
+        <FontAwesomeIcon icon={faSearch} />
         <input type="search" ref={inputRef} value={value} aria-label={t('Search files')}
           placeholder={t('Search ...')} onChange={e => setValue(e.target.value)} />
       </label>

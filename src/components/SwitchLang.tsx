@@ -1,5 +1,6 @@
 import { Menu, MenuButton, MenuItem, MenuItems } from '@headlessui/react'
 import { FontAwesomeIcon } from '@fortawesome/react-fontawesome'
+import { faCheck, faLanguage } from '@fortawesome/free-solid-svg-icons'
 import { useTranslation } from 'next-i18next'
 import Link from 'next/link'
 import { useRouter } from 'next/router'
@@ -18,7 +19,7 @@ export default function SwitchLang() {
   return (
     <Menu as="div" className="mi-popover">
       <MenuButton className="mi-icon-button" aria-label={t('Language')} title={t('Language')}>
-        <FontAwesomeIcon icon="language" />
+        <FontAwesomeIcon icon={faLanguage} />
       </MenuButton>
       <MenuItems className="mi-menu">
         {locales?.map(code => (
@@ -28,7 +29,7 @@ export default function SwitchLang() {
                 aria-current={locale === code ? 'true' : undefined}
                 onClick={() => setCookie('NEXT_LOCALE', code, { path: '/' })}>
                 <span>{names[code] || code}</span>
-                {locale === code && <FontAwesomeIcon className="ml-auto" icon="check" />}
+                {locale === code && <FontAwesomeIcon className="ml-auto" icon={faCheck} />}
               </Link>
             )}
           </MenuItem>

@@ -1,6 +1,7 @@
 import Link from 'next/link'
 import { Trans, useTranslation } from 'next-i18next'
 import { FontAwesomeIcon } from '@fortawesome/react-fontawesome'
+import { faExclamationCircle } from '@fortawesome/free-solid-svg-icons'
 import styles from './FileBrowser.module.css'
 
 export default function FourOhFour({ errorMsg }: { errorMsg: string }) {
@@ -8,7 +9,7 @@ export default function FourOhFour({ errorMsg }: { errorMsg: string }) {
   return (
     <section className={styles.state} role="alert">
       <span className={styles.stateIcon}>
-        <FontAwesomeIcon icon="exclamation-circle" />
+        <FontAwesomeIcon icon={faExclamationCircle} />
       </span>
       <h2>
         <Trans i18nKey="Oops, that's a <1>four-oh-four</1>." components={{ 1: <span /> }} />

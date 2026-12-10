@@ -2,6 +2,7 @@ import { Dispatch, SetStateAction, useRef, useState } from 'react'
 import { useTranslation } from 'next-i18next'
 import { Description, Dialog, DialogBackdrop, DialogPanel, DialogTitle } from '@headlessui/react'
 import { FontAwesomeIcon } from '@fortawesome/react-fontawesome'
+import { faCheck, faCopy } from '@fortawesome/free-solid-svg-icons'
 import { useClipboard } from 'use-clipboard-copy'
 import { getBaseUrl } from '../utils/getBaseUrl'
 import { getStoredToken } from '../utils/protectedRouteHandler'
@@ -23,7 +24,7 @@ function LinkContainer({ title, value }: { title: string; value: string }) {
           aria-label={t('Copy direct link') + ': ' + title}
           onClick={() => clipboard.copy(value)}
         >
-          <FontAwesomeIcon icon={clipboard.copied ? 'check' : 'copy'} />
+          <FontAwesomeIcon icon={clipboard.copied ? faCheck : faCopy} />
           <span className="sr-only" role="status">
             {clipboard.copied && t('Copied direct link to clipboard.')}
           </span>

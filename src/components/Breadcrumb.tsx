@@ -1,6 +1,7 @@
 import Link from 'next/link'
 import { useEffect, useRef } from 'react'
 import { FontAwesomeIcon } from '@fortawesome/react-fontawesome'
+import { faAngleRight, faHome } from '@fortawesome/free-solid-svg-icons'
 import { useTranslation } from 'next-i18next'
 
 export default function Breadcrumb({ segments }: { segments: string[] }) {
@@ -16,12 +17,12 @@ export default function Breadcrumb({ segments }: { segments: string[] }) {
       <ol ref={trail} className="no-scrollbar">
         <li>
           <Link href="/" aria-current={segments.length === 0 ? 'page' : undefined}>
-            <FontAwesomeIcon icon="home" /> {t('Home')}
+            <FontAwesomeIcon icon={faHome} /> {t('Home')}
           </Link>
         </li>
         {segments.map((segment, i) => (
           <li key={i}>
-            <FontAwesomeIcon className="mi-separator" icon="angle-right" />
+            <FontAwesomeIcon className="mi-separator" icon={faAngleRight} />
             {i === segments.length - 1 ? (
               <span aria-current="page">{segment}</span>
             ) : (

@@ -3,6 +3,7 @@ import Head from 'next/head'
 import { useTranslation } from 'next-i18next'
 import { useRouter } from 'next/router'
 import { FontAwesomeIcon } from '@fortawesome/react-fontawesome'
+import { faCloud } from '@fortawesome/free-solid-svg-icons'
 
 import siteConfig from '../../config/site.config'
 import Breadcrumb from './Breadcrumb'
@@ -27,7 +28,7 @@ export default function DriveShell() {
       <Navbar />
       <main id="drive-content" className="mi-wrap mi-main" tabIndex={-1}>
         <header className="mi-page-heading">
-          <p className="mi-overline"><FontAwesomeIcon icon="cloud" /> OneDrive</p>
+          <p className="mi-overline"><FontAwesomeIcon icon={faCloud} /> OneDrive</p>
           <h1>{current || t('All files')}</h1>
         </header>
         <div className="mi-toolbar">

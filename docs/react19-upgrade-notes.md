@@ -112,12 +112,45 @@ Verified against the installed package (`node_modules/@headlessui/react`), not a
    `data-hover`, `data-focus` attributes replace some CSS pseudo-class styling. None of these are
    required for the current markup, but `data-active` is what `Navbar.tsx:88,91` styles; those call
    sites read it from `focus` (`data-active={focus}`) — originally from the deprecated `active`.
-6. Not verified in this repository (runtime behaviour still needs a build/SSR pass): whether
-   default portal/transition behaviour changes dialog/menu positioning in the existing CSS, and
-   whether `autoFocus` plus `initialFocus` still focus the search input on open. Treat these as
-   open questions for the browser member, not as facts. Reason: this execution environment forbids
-   launching a browser, so only type-checking and `react-test-renderer` mounts ran; a real focus
-   trap, `Esc` closing and `aria` behaviour still need a human pass in a browser.
+6. Verified in a real browser (Headless Edge 158 via the CDP protocol against `next start` on the
+   production build, window 1288x720; scripts `.dsh-tmp/cdp-verify6.mjs`, `cdp-verify8.mjs` and `cdp-verify9.mjs`).
+   Measured, not assumed:
+
+   - **Portal.** The dialog is portalled: `[role=dialog]` is `div.mi-dialog` whose ancestor chain is
+     `BODY > div > div > div > div.mi-dialog`, so `.mi-dialog { position: fixed; inset: 0 }` still
+     applies at the top of the stacking context (`coversViewport: true` on a 1288x720 window).
+     The menu is **not** portalled: `div.mi-menu` stays inside `div.mi-popover`, which is what keeps
+     `position: absolute; top: calc(100% + .4rem); right: 0` anchored. This matches the source:
+     `Dialog` always wraps its panel in `<Portal force>`
+     (`node_modules/@headlessui/react/dist/components/dialog/dialog.js`), while `MenuItems` portals
+     only when the `portal` prop is passed, which this repository does not.
+   - **Positioning.** The Actions menu measured `rightAlignedUnderButton: true` with a 6 px gap below
+     the button, i.e. the existing CSS still governs placement and v2's default `anchor`/`transition`
+     did not take over. The panel is centred on both axes (`panelCenteredX/Y: true`, 432 px wide for
+     the logout dialog, 608 px for the wide search dialog).
+   - **`initialFocus`.** The search dialog opens with `document.activeElement` being the
+     `<input type="search">` (`activeIsSearchInput: true`); the logout dialog opens on its first
+     action button (`focusOnFirstAction: true`; measured as `activeIndexAmongButtons: 0` inside
+     `['取消', '清除所有密钥']`). The `autoFocus` attribute on the OAuth
+     step-2 textarea is a different page and was not part of this run.
+   - **Focus trap and restore.** Tabs in the search dialog cycled
+     `取消 -> 搜索文件 -> 取消 -> 搜索文件 -> 取消`, every one of the five stops inside the dialog
+     (`inDialog: true`; a sixth stop in the first run still cycled). Tab in the logout dialog cycled
+     `取消 -> 清除所有密钥 -> 取消 -> ...`, between the two buttons only. Escape closed both and
+     returned focus to the element that opened them (`focusOnTrigger` / `focusOnActions: true`). The
+     Actions `MenuButton` also gets `aria-expanded` back as `false`; the search trigger button carries
+     no `aria-expanded` attribute at all, so only focus is restored there.
+   - **Menu keyboard navigation.** v2 keeps DOM focus on `div[role=menu]` and moves the active item
+     with `aria-activedescendant`. ArrowDown twice resolved `headlessui-menu-item-…` to Github and
+     then Bilibili, each with `data-active="true"` and a tinted background
+     (`rgb(230, 237, 255)` = `var(--mi-tint)`), so `data-active={focus}` still drives the highlight.
+     Reading `document.activeElement` for this is wrong and produced a false negative in an earlier
+     pass of this check.
+   - **Backdrop click.** `.mi-dialog-layout` sits above `.mi-scrim` and covers the viewport, so
+     `elementFromPoint(8, 8)` is the layout, not the scrim. Clicking at `(40, innerHeight/2)` — inside
+     the layout, outside the panel — closed the dialog (`dialogGone: true`), so outside-click works.
+
+   Screenshots were not taken; every claim above is a DOM/geometry reading from the live page.
 
 ## React 19 breaking changes: what is verified here
 

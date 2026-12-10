@@ -1,4 +1,5 @@
 import { FontAwesomeIcon } from '@fortawesome/react-fontawesome'
+import { faArrowAltCircleDown, faCopy, faFolder } from '@fortawesome/free-regular-svg-icons'
 import emojiRegex from 'emoji-regex'
 import { useTranslation } from 'next-i18next'
 import { ReactNode, useEffect, useRef } from 'react'
@@ -32,7 +33,7 @@ export function ItemIcon({ item }: { item: OdFolderChildren }) {
   return emoji?.index === 0 ? (
     <>{emoji[0]}</>
   ) : (
-    <FontAwesomeIcon icon={item.folder ? ['far', 'folder'] : getFileIcon(item.name, { video: !!item.video })} />
+    <FontAwesomeIcon icon={item.folder ? faFolder : getFileIcon(item.name, { video: !!item.video })} />
   )
 }
 
@@ -86,7 +87,7 @@ function ItemActions({
   const clipboard = useClipboard()
   const copyLabel = item.folder ? t('Copy folder permalink') : t('Copy raw file permalink')
   const downloadLabel = item.folder ? t('Download folder') : t('Download file')
-  const downloadIcon = <FontAwesomeIcon icon={['far', 'arrow-alt-circle-down']} />
+  const downloadIcon = <FontAwesomeIcon icon={faArrowAltCircleDown} />
   return (
     <div className={styles.actions} role="group" aria-label={t('Actions') + ': ' + item.name}>
       {!item.folder && item.name !== '.password' && (
@@ -106,7 +107,7 @@ function ItemActions({
           toast.success(item.folder ? t('Copied folder permalink.') : t('Copied raw file permalink.'))
         }}
       >
-        <FontAwesomeIcon icon={['far', 'copy']} />
+        <FontAwesomeIcon icon={faCopy} />
       </button>
       {item.folder ? (
         model.folderGenerating[item.id] ? (
@@ -156,7 +157,7 @@ function SelectionToolbar({ model }: { model: FolderLayoutProps }) {
               toast.success(t('Copied selected files permalink.'))
             }}
           >
-            <FontAwesomeIcon icon={['far', 'copy']} />
+            <FontAwesomeIcon icon={faCopy} />
           </button>
           {model.totalGenerating ? (
             <Busy title={t('Downloading selected files, refresh page to cancel')} />
@@ -169,7 +170,7 @@ function SelectionToolbar({ model }: { model: FolderLayoutProps }) {
               disabled={!model.totalSelected}
               onClick={model.handleSelectedDownload}
             >
-              <FontAwesomeIcon icon={['far', 'arrow-alt-circle-down']} />
+              <FontAwesomeIcon icon={faArrowAltCircleDown} />
             </button>
           )}
         </div>
@@ -192,7 +193,7 @@ export function FolderBrowser({
     return (
       <div className={styles.empty} role="status">
         <span className={styles.stateIcon}>
-          <FontAwesomeIcon icon={['far', 'folder']} />
+          <FontAwesomeIcon icon={faFolder} />
         </span>
         <p>{t('Nothing here.')}</p>
       </div>

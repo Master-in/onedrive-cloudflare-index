@@ -9,7 +9,7 @@ patchedDependencies:
     hash: ba07d5cc90c7f84de5a4ef4e10aa23683d73c56b4ee499b1fb7366dbf338e628
     path: patches/@opennextjs__cloudflare@1.20.20.patch
   next-i18next@13.0.3:
-    hash: 19a67a8a278ba50b6fcde8730eb295a28486fa5894a8bf4cb27d5027f6feb0b2
+    hash: 2460704f7097dba5621d0a8c74a422607491c6ae725f1f680ac6bd0d9cfe75c4
     path: patches/next-i18next@13.0.3.patch
 
 importers:
@@ -84,7 +84,7 @@ importers:
         version: 16.5.0(@babel/core@7.29.17)(@types/node@20.19.43)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
       next-i18next:
         specifier: ^13.0.3
-        version: 13.0.3(patch_hash=19a67a8a278ba50b6fcde8730eb295a28486fa5894a8bf4cb27d5027f6feb0b2)(i18next@22.4.9)(next@16.5.0(@babel/core@7.29.17)(@types/node@20.19.43)(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(react-i18next@12.1.4(i18next@22.4.9)(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(react@19.3.1)
+        version: 13.0.3(patch_hash=2460704f7097dba5621d0a8c74a422607491c6ae725f1f680ac6bd0d9cfe75c4)(i18next@22.4.9)(next@16.5.0(@babel/core@7.29.17)(@types/node@20.19.43)(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(react-i18next@12.1.4(i18next@22.4.9)(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(react@19.3.1)
       nextjs-progressbar:
         specifier: ^0.0.16
         version: 0.0.16(next@16.5.0(@babel/core@7.29.17)(@types/node@20.19.43)(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(react@19.3.1)
@@ -9939,7 +9939,7 @@ snapshots:
     dependencies:
       content-type: 2.1.0
 
-  next-i18next@13.0.3(patch_hash=19a67a8a278ba50b6fcde8730eb295a28486fa5894a8bf4cb27d5027f6feb0b2)(i18next@22.4.9)(next@16.5.0(@babel/core@7.29.17)(@types/node@20.19.43)(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(react-i18next@12.1.4(i18next@22.4.9)(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(react@19.3.1):
+  next-i18next@13.0.3(patch_hash=2460704f7097dba5621d0a8c74a422607491c6ae725f1f680ac6bd0d9cfe75c4)(i18next@22.4.9)(next@16.5.0(@babel/core@7.29.17)(@types/node@20.19.43)(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(react-i18next@12.1.4(i18next@22.4.9)(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(react@19.3.1):
     dependencies:
       '@babel/runtime': 7.20.13
       '@types/hoist-non-react-statics': 3.3.1

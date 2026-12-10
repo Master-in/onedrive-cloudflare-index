@@ -3,6 +3,7 @@ import Image from 'next/image'
 import { useRouter } from 'next/router'
 import { useState } from 'react'
 import { FontAwesomeIcon } from '@fortawesome/react-fontawesome'
+import { faArrowRight, faExclamationCircle, faExclamationTriangle, faExternalLinkAlt } from '@fortawesome/free-solid-svg-icons'
 import { useTranslation, Trans } from 'next-i18next'
 import { serverSideTranslations } from '../../utils/i18nServer'
 
@@ -68,14 +69,14 @@ export default function OAuthStep2() {
 
             <p className="py-1 text-sm font-medium text-red-400">
               <Trans>
-                <FontAwesomeIcon icon="exclamation-circle" className="mr-1" /> If you are not the owner of this website,
+                <FontAwesomeIcon icon={faExclamationCircle} className="mr-1" /> If you are not the owner of this website,
                 stop now, as continuing with this process may expose your personal files in OneDrive.
               </Trans>
             </p>
 
             {!configured && (
               <p className="py-1 text-sm font-medium text-yellow-400">
-                <FontAwesomeIcon icon="exclamation-triangle" className="mr-1" />
+                <FontAwesomeIcon icon={faExclamationTriangle} className="mr-1" />
                 {t(
                   'This deployment has no app ID yet. Set NEXT_PUBLIC_MS_CLIENT_ID and MS_CLIENT_SECRET, then redeploy before authorising.'
                 )}
@@ -95,7 +96,7 @@ export default function OAuthStep2() {
               className="relative my-2 block cursor-pointer rounded border border-gray-500/50 bg-gray-50 font-mono text-sm hover:opacity-80 dark:bg-gray-800"
             >
               <div className="absolute top-0 right-0 p-1 opacity-60">
-                <FontAwesomeIcon icon="external-link-alt" />
+                <FontAwesomeIcon icon={faExternalLinkAlt} />
               </div>
               <pre className="overflow-x-auto whitespace-pre-wrap p-2">
                 <code>{OAUTH_ENDPOINT}</code>
@@ -135,7 +136,7 @@ export default function OAuthStep2() {
 
             {message && (
               <p className="py-1 text-sm font-medium text-red-400" role="alert">
-                <FontAwesomeIcon icon="exclamation-circle" className="mr-1" /> {t(message)}
+                <FontAwesomeIcon icon={faExclamationCircle} className="mr-1" /> {t(message)}
               </p>
             )}
 
@@ -147,7 +148,7 @@ export default function OAuthStep2() {
                   </>
                 ) : (
                   <>
-                    <span>{t('Finish setup')}</span> <FontAwesomeIcon icon="arrow-right" />
+                    <span>{t('Finish setup')}</span> <FontAwesomeIcon icon={faArrowRight} />
                   </>
                 )}
               </button>

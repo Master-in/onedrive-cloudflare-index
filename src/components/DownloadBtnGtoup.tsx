@@ -1,5 +1,6 @@
 import { MouseEventHandler, useState } from 'react'
 import { FontAwesomeIcon } from '@fortawesome/react-fontawesome'
+import { faCopy, faFileDownload, faPen } from '@fortawesome/free-solid-svg-icons'
 import { IconProp } from '@fortawesome/fontawesome-svg-core'
 import toast from 'react-hot-toast'
 import { useClipboard } from 'use-clipboard-copy'
@@ -61,7 +62,7 @@ const DownloadButtonGroup = () => {
           onClickCallback={() => window.open(getRawLink(asPath, hashedToken))}
           btnColor="blue"
           btnText={t('Download')}
-          btnIcon="file-download"
+          btnIcon={faFileDownload}
           btnTitle={t('Download the file directly through OneDrive')}
         />
         <DownloadButton
@@ -71,14 +72,14 @@ const DownloadButtonGroup = () => {
           }}
           btnColor="pink"
           btnText={t('Copy direct link')}
-          btnIcon="copy"
+          btnIcon={faCopy}
           btnTitle={t('Copy the permalink to the file to the clipboard')}
         />
         <DownloadButton
           onClickCallback={() => setMenuOpen(true)}
           btnColor="teal"
           btnText={t('Customise link')}
-          btnIcon="pen"
+          btnIcon={faPen}
         />
       </div>
     </>

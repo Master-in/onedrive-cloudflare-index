@@ -24,7 +24,10 @@ const STUBS = {
   // Headless UI v2 exposes the parts as flat exports instead of compound children.
   '@headlessui/react': 'export const Menu=()=>null;export const MenuButton=()=>null;export const MenuItems=()=>null;export const MenuItem=()=>null;export const Dialog=()=>null;export const DialogBackdrop=()=>null;export const DialogPanel=()=>null;export const DialogTitle=()=>null;export const Description=()=>null',
   '@fortawesome/react-fontawesome': 'export const FontAwesomeIcon=()=>null',
-  '@fortawesome/free-solid-svg-icons': 'export const faEllipsis={}',
+  // Navbar now imports icon definitions instead of asking the library to resolve strings.
+  '@fortawesome/free-solid-svg-icons': 'export const faEllipsis={};export const faKey={};export const faSearch={};export const faSignOutAlt={};export const faLink={}',
+  '@fortawesome/free-regular-svg-icons': 'export const faEnvelope={}',
+  '@fortawesome/free-brands-svg-icons': 'export const faGithub={}',
   // Only the children are isolated: Navbar itself runs for real.
   './SearchModal': 'export default function SearchModal(){return null}',
   './ShellDialog': 'export default function ShellDialog(){return null}',

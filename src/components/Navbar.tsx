@@ -1,8 +1,8 @@
 import { useRef, useState, useSyncExternalStore } from 'react'
 import { Description, DialogTitle, Menu, MenuButton, MenuItem, MenuItems } from '@headlessui/react'
 import { FontAwesomeIcon } from '@fortawesome/react-fontawesome'
-import type { IconName } from '@fortawesome/fontawesome-svg-core'
-import { faEllipsis } from '@fortawesome/free-solid-svg-icons'
+import { faEllipsis, faKey, faSearch, faSignOutAlt } from '@fortawesome/free-solid-svg-icons'
+import { faEnvelope } from '@fortawesome/free-regular-svg-icons'
 import toast, { Toaster } from 'react-hot-toast'
 import { useHotkeys } from 'react-hotkeys-hook'
 import Image from 'next/image'
@@ -11,6 +11,7 @@ import { useRouter } from 'next/router'
 import { useTranslation } from 'next-i18next'
 
 import siteConfig from '../../config/site.config'
+import { getBrandIcon } from '../utils/brandIcon'
 import SearchModal from './SearchModal'
 import ShellDialog from './ShellDialog'
 import SwitchLang from './SwitchLang'
@@ -68,7 +69,7 @@ export default function Navbar() {
         </Link>
         <div className="mi-app-actions">
           <button type="button" className="mi-search-trigger" aria-haspopup="dialog" onClick={() => setDialog('search')} aria-label={t('Search ...')}>
-            <FontAwesomeIcon icon="search" /><span>{t('Search ...')}</span>
+            <FontAwesomeIcon icon={faSearch} /><span>{t('Search ...')}</span>
             <kbd aria-hidden="true">{os === 'mac' ? '⌘ K' : 'Ctrl K'}</kbd>
           </button>
           <SwitchLang />
@@ -81,15 +82,15 @@ export default function Navbar() {
                 {siteConfig.links.map(link => (
                   <MenuItem key={link.link}>
                     {({ focus }) => <a data-active={focus} href={link.link} target="_blank" rel="noopener noreferrer">
-                      <FontAwesomeIcon icon={['fab', link.name.toLowerCase() as IconName]} />{t(link.name)}
+                      <FontAwesomeIcon icon={getBrandIcon(link.name.toLowerCase())} />{t(link.name)}
                     </a>}
                   </MenuItem>
                 ))}
                 {siteConfig.email && <MenuItem>{({ focus }) => <a data-active={focus} href={siteConfig.email}>
-                  <FontAwesomeIcon icon={['far', 'envelope']} />{t('Email')}
+                  <FontAwesomeIcon icon={faEnvelope} />{t('Email')}
                 </a>}</MenuItem>}
                 {tokenPresent && <MenuItem>{({ focus }) => <button data-active={focus} type="button" onClick={() => setDialog('logout')}>
-                  <FontAwesomeIcon icon="sign-out-alt" />{t('Logout')}
+                  <FontAwesomeIcon icon={faSignOutAlt} />{t('Logout')}
                 </button>}</MenuItem>}
               </MenuItems>
             </Menu>
@@ -104,7 +105,7 @@ export default function Navbar() {
             t('clearing them means that you will need to re-enter the passwords again.')}
         </Description>
         <ul className="mi-token-list">
-          {siteConfig.protectedRoutes.map(route => <li key={route}><FontAwesomeIcon icon="key" />{route}</li>)}
+          {siteConfig.protectedRoutes.map(route => <li key={route}><FontAwesomeIcon icon={faKey} />{route}</li>)}
         </ul>
         <div className="mi-dialog-actions">
           <button type="button" className="mi-button" ref={cancelRef} onClick={() => setDialog(null)}>{t('Cancel')}</button>

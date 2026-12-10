@@ -2,6 +2,7 @@ import type { OdFileObject, OdFolderObject } from '../types'
 import { ParsedUrlQuery } from 'querystring'
 import { FC, useEffect, useState } from 'react'
 import { FontAwesomeIcon } from '@fortawesome/react-fontawesome'
+import { faChevronCircleDown } from '@fortawesome/free-solid-svg-icons'
 import toast, { Toaster } from 'react-hot-toast'
 import styles from './FileBrowser.module.css'
 import type { FolderLayoutProps } from './FolderBrowser'
@@ -277,7 +278,7 @@ const FileListing: FC<{ query?: ParsedUrlQuery }> = ({ query }) => {
               ) : (
                 <>
                   <span>{t('Load more')}</span>
-                  <FontAwesomeIcon icon="chevron-circle-down" />
+                  <FontAwesomeIcon icon={faChevronCircleDown} />
                 </>
               )}
             </button>

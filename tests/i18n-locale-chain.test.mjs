@@ -18,7 +18,7 @@
  * Run: node tests/i18n-locale-chain.test.mjs
  */
 import { readFileSync } from 'node:fs'
-import { registerHooks } from 'node:module'
+import { createRequire, registerHooks } from 'node:module'
 import { fileURLToPath } from 'node:url'
 import test from 'node:test'
 import assert from 'node:assert/strict'
@@ -74,6 +74,8 @@ const { I18nextProvider, useTranslation } = await import('react-i18next')
 const { serverSideTranslations } = await import('../src/utils/i18nServer.ts')
 const { localeResources, resolveLocale, defaultLocale } = await import('../src/utils/i18nResources.ts')
 const { i18nClientConfig } = await import('../src/utils/i18nConfig.ts')
+
+const require = createRequire(import.meta.url)
 
 const LOCALES = Object.keys(localeResources)
 const sourceBundle = locale =>
@@ -149,6 +151,46 @@ for (const locale of LOCALES) {
     }
   })
 }
+
+
+/**
+ * next-i18next caches one i18next instance per server process and clones it for every later
+ * request. i18next cloneInstance copies store/services/language only, so the resources handed to the
+ * clone are dropped. Without the addResourceBundle fix in patches/next-i18next@13.0.3.patch this
+ * test answers with the first locale and the shared store only ever contains that first locale.
+ */
+test('two locales in one server process keep their own bundles (SSR clone regression)', async () => {
+  const createServerClient = require('next-i18next/dist/commonjs/createClient/node.js')
+  const orders = [
+    ['de-DE', 'zh-CN'],
+    ['es', 'tr-TR'],
+    ['zh-CN', 'de-DE', 'zh-CN'],
+  ]
+  for (const order of orders) {
+    for (const locale of order) {
+      const bundle = sourceBundle(locale)
+      const { i18n, initPromise } = createServerClient({
+        ...i18nClientConfig.i18n,
+        lng: locale,
+        ns: ['common'],
+        defaultNS: 'common',
+        resources: { [locale]: { common: bundle } },
+        use: i18nClientConfig.use,
+        keySeparator: i18nClientConfig.keySeparator,
+        namespaceSeparator: i18nClientConfig.namespaceSeparator,
+        pluralSeparator: i18nClientConfig.pluralSeparator,
+        contextSeparator: i18nClientConfig.contextSeparator,
+        interpolation: { escapeValue: false },
+      })
+      await initPromise
+      const label = locale + ' after ' + order.join(' -> ')
+      assert.equal(i18n.language, locale)
+      assert.equal(i18n.t('Files'), bundle.Files, label)
+      assert.equal(i18n.t('Skip to content'), bundle['Skip to content'], label)
+      assert.ok(i18n.services.resourceStore.data[locale], label + ': bundle must be in the shared store')
+    }
+  }
+})
 
 for (const locale of LOCALES) {
   test(locale + ': react-i18next renders the translated values from page props', async () => {

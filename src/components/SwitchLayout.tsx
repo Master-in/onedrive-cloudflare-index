@@ -1,12 +1,13 @@
 import type { IconProp } from '@fortawesome/fontawesome-svg-core'
 import { FontAwesomeIcon } from '@fortawesome/react-fontawesome'
+import { faTh, faThList } from '@fortawesome/free-solid-svg-icons'
 import { useTranslation } from 'next-i18next'
 import useLocalStorage from '../utils/useLocalStorage'
 
 // Keep the stored object shape compatible with existing layout preferences and FileListing.
 export const layouts: Array<{ id: number; name: 'Grid' | 'List'; icon: IconProp }> = [
-  { id: 1, name: 'List', icon: 'th-list' },
-  { id: 2, name: 'Grid', icon: 'th' },
+  { id: 1, name: 'List', icon: faThList },
+  { id: 2, name: 'Grid', icon: faTh },
 ]
 
 export default function SwitchLayout() {

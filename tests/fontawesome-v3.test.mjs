@@ -35,16 +35,25 @@ test('the installed renderer is v3 and accepts the React 19 peer', () => {
   assert.match(packageJson('@fortawesome/fontawesome-svg-core').version, /^6\./)
 })
 
-test('_app keeps the require/config/stylesheet wiring the server-safe path needs', () => {
+test('_app registers through the ESM entry the components import', () => {
   const app = read('src/pages/_app.tsx')
+  // @fortawesome/fontawesome-svg-core ships index.js (CJS) and index.mjs (ESM). Requiring the CJS
+  // build here gave _app a library object the components never saw: string icons then rendered no
+  // <svg> on the server but did in the browser (React #418 hydration mismatch).
   const requireCore = app.indexOf("require('@fortawesome/fontawesome-svg-core')")
+  const importCore = app.indexOf("import { library, config } from '@fortawesome/fontawesome-svg-core'")
   const autoAddCss = app.indexOf('config.autoAddCss = false')
   const addIcons = app.indexOf('library.add(')
-  assert.ok(requireCore > 0, 'svg-core must be loaded with require to survive SSR')
-  assert.ok(autoAddCss > requireCore, 'autoAddCss must be turned off after require')
+  assert.equal(requireCore, -1, 'the CJS require would register into a second, unused library')
+  assert.ok(importCore > 0, 'svg-core must be imported so it shares the component ESM instance')
+  assert.ok(autoAddCss > importCore, 'autoAddCss must be turned off after importing svg-core')
   assert.ok(addIcons > autoAddCss, 'the library is filled only after CSS injection is disabled')
   assert.match(app, /^import '@fortawesome\/fontawesome-svg-core\/styles\.css'/m)
-  assert.doesNotMatch(app, /import \{[^}]*\bconfig\b[^}]*\} from '@fortawesome\/fontawesome-svg-core'/)
+})
+
+test('the CJS require and the ESM import expose different library objects', () => {
+  const cjsLibrary = require('@fortawesome/fontawesome-svg-core').library
+  assert.notEqual(cjsLibrary, svgCore.library, 'two builds, two libraries: mixing them hides registrations')
 })
 
 test('a string icon name resolves to the real glyph and injects no stylesheet', () => {

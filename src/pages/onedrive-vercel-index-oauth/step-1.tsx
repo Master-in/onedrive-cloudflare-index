@@ -9,6 +9,7 @@ import apiConfig from '../../../config/api.config'
 import Navbar from '../../components/Navbar'
 import Footer from '../../components/Footer'
 import { FontAwesomeIcon } from '@fortawesome/react-fontawesome'
+import { faArrowRight, faExclamationCircle, faExclamationTriangle } from '@fortawesome/free-solid-svg-icons'
 
 export default function OAuthStep1() {
   const router = useRouter()
@@ -37,7 +38,7 @@ export default function OAuthStep1() {
 
             <p className="py-1 text-sm font-medium text-yellow-400">
               <Trans>
-                <FontAwesomeIcon icon="exclamation-triangle" className="mr-1" /> If you have not specified a REDIS_URL
+                <FontAwesomeIcon icon={faExclamationTriangle} className="mr-1" /> If you have not specified a REDIS_URL
                 inside your Vercel env variable, go initialise one at{' '}
                 <a href="https://upstash.com/" target="_blank" rel="noopener noreferrer" className="underline">
                   Upstash
@@ -67,7 +68,7 @@ export default function OAuthStep1() {
 
             {!apiConfig.clientId && (
               <p className="py-1 text-sm font-medium text-red-400">
-                <FontAwesomeIcon icon="exclamation-circle" className="mr-1" />
+                <FontAwesomeIcon icon={faExclamationCircle} className="mr-1" />
                 {t('No app ID is configured yet. Set NEXT_PUBLIC_MS_CLIENT_ID and MS_CLIENT_SECRET, redeploy, then restart this setup.')}
               </p>
             )}
@@ -139,7 +140,7 @@ export default function OAuthStep1() {
 
             <p className="py-1 text-sm font-medium">
               <Trans>
-                <FontAwesomeIcon icon="exclamation-triangle" className="mr-1 text-yellow-400" /> If anything is
+                <FontAwesomeIcon icon={faExclamationTriangle} className="mr-1 text-yellow-400" /> If anything is
                 missing or incorrect, set the matching environment variables in your deployment (public values must be
                 rebuilt, the secret must stay server-side) and redeploy this instance.
               </Trans>
@@ -152,7 +153,7 @@ export default function OAuthStep1() {
                   router.push('/onedrive-vercel-index-oauth/step-2')
                 }}
               >
-                <span>{t('Proceed to OAuth')}</span> <FontAwesomeIcon icon="arrow-right" />
+                <span>{t('Proceed to OAuth')}</span> <FontAwesomeIcon icon={faArrowRight} />
               </button>
             </div>
           </div>
