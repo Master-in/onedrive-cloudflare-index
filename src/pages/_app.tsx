@@ -59,18 +59,17 @@ import {
   faHome,
   faLanguage,
 } from '@fortawesome/free-solid-svg-icons'
-import * as Icons from '@fortawesome/free-brands-svg-icons'
 
 import type { AppProps } from 'next/app'
 import NextNProgress from 'nextjs-progressbar'
 import { appWithTranslation } from 'next-i18next'
 import { i18nClientConfig } from '../utils/i18nConfig'
 
-// import all brand icons with tree-shaking so all icons can be referenced in the app
-const iconList = Object.keys(Icons)
-  .filter(k => k !== 'fab' && k !== 'prefix')
-  .map(icon => Icons[icon])
-
+// Brand icons are not registered here. The barrel package re-exports all 465 of them with their
+// glyph paths, and spreading that list into library.add() put every one into the first-load bundle
+// (about 466 KB raw / 180 KB gzip) to render the two links site.config actually configures.
+// src/utils/brandIcon.ts imports the handful it maps by name, so the component receives a ready
+// definition and never needs the library to resolve a brand string.
 library.add(
   faFileImage,
   faFilePdf,
@@ -117,8 +116,7 @@ library.add(
   faThLarge,
   faThList,
   faLanguage,
-  faPen,
-  ...iconList
+  faPen
 )
 
 function MyApp({ Component, pageProps }: AppProps) {

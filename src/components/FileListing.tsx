@@ -18,12 +18,10 @@ import { classifyDirectoryError } from '../utils/requestError'
 import { useProtectedSWRInfinite } from '../utils/fetchWithSWR'
 import { getExtension } from '../utils/getFileIcon'
 import { getStoredToken } from '../utils/protectedRouteHandler'
-import {
-  DownloadingToast,
-  downloadMultipleFiles,
-  downloadTreelikeMultipleFiles,
-  traverseFolder,
-} from './MultiFileDownloader'
+// The zip plumbing pulls jszip (about 460 KB of library) for the "download several files" path,
+// which most visits never touch. Keeping it behind dynamic() moves it out of the first load of
+// every directory listing; the handlers below await the import only when a download starts.
+const loadDownloader = () => import('./MultiFileDownloader')
 
 import { layouts } from './SwitchLayout'
 import Loading, { LoadingIcon } from './Loading'
@@ -31,15 +29,21 @@ import FourOhFour from './FourOhFour'
 import DirectoryErrorState from './DirectoryErrorState'
 import Auth from './Auth'
 import TextPreview from './previews/TextPreview'
-import MarkdownPreview from './previews/MarkdownPreview'
-import CodePreview from './previews/CodePreview'
-import OfficePreview from './previews/OfficePreview'
 import AudioPreview from './previews/AudioPreview'
-import PDFPreview from './previews/PDFPreview'
 import URLPreview from './previews/URLPreview'
 import ImagePreview from './previews/ImagePreview'
 import DefaultPreview from './previews/DefaultPreview'
 import { PreviewContainer } from './previews/Containers'
+
+// These previews carry most of the JavaScript this site ships: the markdown renderer drags in
+// markdown-it's parser chain, KaTeX and a syntax highlighter (about 680 KB raw), and the office
+// and PDF previews bring their own viewers. A directory listing renders none of them unless a
+// matching file is opened, and a README is the only one that appears on a listing - so they are
+// split behind dynamic() and fetched when a route actually needs them.
+const MarkdownPreview = dynamic(() => import('./previews/MarkdownPreview'), { ssr: false })
+const CodePreview = dynamic(() => import('./previews/CodePreview'), { ssr: false })
+const OfficePreview = dynamic(() => import('./previews/OfficePreview'), { ssr: false })
+const PDFPreview = dynamic(() => import('./previews/PDFPreview'), { ssr: false })
 
 import FolderListLayout from './FolderListLayout'
 import FolderGridLayout from './FolderGridLayout'
@@ -166,18 +170,17 @@ const FileListing: FC<{ query?: ParsedUrlQuery }> = ({ query }) => {
       } else if (files.length > 1) {
         setTotalGenerating(true)
 
-        const toastId = toast.loading(<DownloadingToast router={router} />)
-        downloadMultipleFiles({ toastId, router, files, folder })
-          .then(() => {
-            setTotalGenerating(false)
-            toast.success(t('Finished downloading selected files.'), {
-              id: toastId,
+        void loadDownloader().then(({ DownloadingToast, downloadMultipleFiles }) => {
+          const toastId = toast.loading(<DownloadingToast router={router} />)
+          return downloadMultipleFiles({ toastId, router, files, folder })
+            .then(() => {
+              toast.success(t('Finished downloading selected files.'), { id: toastId })
             })
-          })
-          .catch(() => {
-            setTotalGenerating(false)
-            toast.error(t('Failed to download selected files.'), { id: toastId })
-          })
+            .catch(() => {
+              toast.error(t('Failed to download selected files.'), { id: toastId })
+            })
+            .finally(() => setTotalGenerating(false))
+        })
       }
     }
 
@@ -188,46 +191,47 @@ const FileListing: FC<{ query?: ParsedUrlQuery }> = ({ query }) => {
 
     // Folder recursive download
     const handleFolderDownload = (path: string, id: string, name?: string) => () => {
-      const files = (async function* () {
-        for await (const { meta: c, path: p, isFolder, error } of traverseFolder(path)) {
-          if (error) {
-            toast.error(
-              t('Failed to download folder {{path}}: {{status}} {{message}} Skipped it to continue.', {
-                path: p,
-                status: error.status,
-                message: error.message,
-              })
-            )
-            continue
-          }
-          const hashedTokenForPath = getStoredToken(p)
-          yield {
-            name: c?.name,
-            url: getRawLink(p, hashedTokenForPath),
-            path: p,
-            isFolder,
-          }
-        }
-      })()
-
       setFolderGenerating(current => ({ ...current, [id]: true }))
-      const toastId = toast.loading(<DownloadingToast router={router} />)
+      void loadDownloader().then(async ({ DownloadingToast, downloadTreelikeMultipleFiles, traverseFolder }) => {
+        const files = (async function* () {
+          for await (const { meta: c, path: p, isFolder, error } of traverseFolder(path)) {
+            if (error) {
+              toast.error(
+                t('Failed to download folder {{path}}: {{status}} {{message}} Skipped it to continue.', {
+                  path: p,
+                  status: error.status,
+                  message: error.message,
+                })
+              )
+              continue
+            }
+            const hashedTokenForPath = getStoredToken(p)
+            yield {
+              name: c?.name,
+              url: getRawLink(p, hashedTokenForPath),
+              path: p,
+              isFolder,
+            }
+          }
+        })()
 
-      downloadTreelikeMultipleFiles({
-        toastId,
-        router,
-        files,
-        basePath: path,
-        folder: name,
+        const toastId = toast.loading(<DownloadingToast router={router} />)
+
+        return downloadTreelikeMultipleFiles({
+          toastId,
+          router,
+          files,
+          basePath: path,
+          folder: name,
+        })
+          .then(() => {
+            toast.success(t('Finished downloading folder.'), { id: toastId })
+          })
+          .catch(() => {
+            toast.error(t('Failed to download folder.'), { id: toastId })
+          })
+          .finally(() => setFolderGenerating(current => ({ ...current, [id]: false })))
       })
-        .then(() => {
-          setFolderGenerating(current => ({ ...current, [id]: false }))
-          toast.success(t('Finished downloading folder.'), { id: toastId })
-        })
-        .catch(() => {
-          setFolderGenerating(current => ({ ...current, [id]: false }))
-          toast.error(t('Failed to download folder.'), { id: toastId })
-        })
     }
 
     // Folder layout component props

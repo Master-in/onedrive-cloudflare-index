@@ -27,7 +27,10 @@ const STUBS = {
   // Navbar now imports icon definitions instead of asking the library to resolve strings.
   '@fortawesome/free-solid-svg-icons': 'export const faEllipsis={};export const faKey={};export const faSearch={};export const faSignOutAlt={};export const faLink={}',
   '@fortawesome/free-regular-svg-icons': 'export const faEnvelope={}',
-  '@fortawesome/free-brands-svg-icons': 'export const faGithub={}',
+  // src/utils/brandIcon.ts imports the brand definitions it maps by name; the stub has to export
+  // every one of them, or the module fails to instantiate before the test can mount anything.
+  '@fortawesome/free-brands-svg-icons':
+    'export const faBilibili={};export const faDiscord={};export const faDocker={};export const faFacebook={};export const faGithub={};export const faInstagram={};export const faLinkedin={};export const faMastodon={};export const faNpm={};export const faQq={};export const faReddit={};export const faSoundcloud={};export const faSpotify={};export const faSteam={};export const faTelegram={};export const faTiktok={};export const faTwitch={};export const faTwitter={};export const faVimeo={};export const faWeibo={};export const faWeixin={};export const faYoutube={};export const faZhihu={}',
   // Only the children are isolated: Navbar itself runs for real.
   './SearchModal': 'export default function SearchModal(){return null}',
   './ShellDialog': 'export default function ShellDialog(){return null}',

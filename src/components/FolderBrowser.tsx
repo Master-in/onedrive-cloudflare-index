@@ -28,9 +28,26 @@ export type FolderLayoutProps = {
   handleFolderDownload: (path: string, id: string, name: string) => () => void
 }
 
+// emoji-regex() builds a fresh RegExp every call, and both ItemIcon and ItemName called it once
+// per row on every render: a 200-file directory compiled the pattern 400 times per pass. The
+// pattern is constant, so one instance serves every row, and the last result is memoised because
+// the two components ask about the same name back to back.
+const emojiPattern = emojiRegex()
+const emojiCache = new Map<string, RegExpExecArray | null>()
+
+function leadingEmoji(name: string): RegExpExecArray | null {
+  if (emojiCache.has(name)) return emojiCache.get(name) ?? null
+  emojiPattern.lastIndex = 0
+  const match = emojiPattern.exec(name)
+  const found = match && match.index === 0 ? match : null
+  if (emojiCache.size > 500) emojiCache.clear()
+  emojiCache.set(name, found)
+  return found
+}
+
 export function ItemIcon({ item }: { item: OdFolderChildren }) {
-  const emoji = emojiRegex().exec(item.name)
-  return emoji?.index === 0 ? (
+  const emoji = leadingEmoji(item.name)
+  return emoji ? (
     <>{emoji[0]}</>
   ) : (
     <FontAwesomeIcon icon={item.folder ? faFolder : getFileIcon(item.name, { video: !!item.video })} />
@@ -38,8 +55,8 @@ export function ItemIcon({ item }: { item: OdFolderChildren }) {
 }
 
 export function ItemName({ item }: { item: OdFolderChildren }) {
-  const emoji = emojiRegex().exec(item.name)
-  const name = emoji?.index === 0 ? item.name.slice(emoji[0].length).trim() || item.name : item.name
+  const emoji = leadingEmoji(item.name)
+  const name = emoji ? item.name.slice(emoji[0].length).trim() || item.name : item.name
   const dot = item.folder ? -1 : name.lastIndexOf('.')
   return dot <= 0 ? (
     <span className={styles.name}>{name}</span>
