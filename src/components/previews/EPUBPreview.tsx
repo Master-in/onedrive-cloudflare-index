@@ -59,7 +59,10 @@ const EPUBPreview: FC<{ file: OdFileObject }> = ({ file }) => {
               url={`/api/raw/?path=${asPath}${hashedToken ? '&odpt=' + hashedToken : ''}`}
               getRendition={rendition => fixEpub(rendition)}
               loadingView={<Loading loadingText={t('Loading EPUB ...')} />}
-              location={location}
+              // react-reader 2 tightened the prop to string | number | null: an undefined
+              // start position is no longer accepted, and null is how the library spells
+              // "open at the beginning".
+              location={location ?? null}
               locationChanged={onLocationChange}
               epubInitOptions={{ openAs: 'epub' }}
               epubOptions={{ flow: 'scrolled', allowPopups: true }}

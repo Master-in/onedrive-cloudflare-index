@@ -184,8 +184,14 @@ test('a page that really loads the player is caught, so the guard is not vacuous
   try {
     const cold = requirePageWatchingPlayers('zz-ssr-negative-control.js')
     assert.ok(cold.players.includes('mpegts.js'), 'the loader must record a player required by the page itself')
-    // mpegts.js is the reason this guard exists: evaluated on the server it dies on window.
-    assert.match(String(cold.error), /window is not defined/, 'the control must fail the way a real SSR break does')
+    // mpegts.js is the reason this guard exists: evaluated on the server it dies on a browser
+    // global. Which one moved between versions - 1.7.2 hit `window`, 1.8.2 reaches `self`
+    // first - so the assertion names the class of failure, not one spelling of it.
+    assert.match(
+      String(cold.error),
+      /(window|self) is not defined/,
+      'the control must fail the way a real SSR break does'
+    )
 
     const again = requirePageWatchingPlayers('zz-ssr-negative-control.js')
     assert.ok(again.players.includes('mpegts.js'), 'the purge keeps the control observable on every run')
