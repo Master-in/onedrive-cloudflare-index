@@ -27,11 +27,9 @@
     "@tailwindcss/line-clamp": "^0.4.2",
     "@vercel/analytics": "^1.0.1",
     "@videojs/react": "10.8.0",
-    "awesome-debounce-promise": "^2.1.0",
     "axios": "^1.2.6",
     "cors": "^2.8.5",
     "crypto-js": "^4.1.1",
-    "csstype": "^3.1.1",
     "dayjs": "^1.11.7",
     "emoji-regex": "^10.2.1",
     "i18next": "^22.4.9",
@@ -45,7 +43,6 @@
     "preview-office-docs": "^1.0.2",
     "react": "^19.3.1",
     "react-async-hook": "^4.0.0",
-    "react-cookie": "^4.1.1",
     "react-dom": "^19.3.1",
     "react-hot-toast": "^2.4.0",
     "react-hotkeys-hook": "^4.3.3",
@@ -58,8 +55,7 @@
     "remark-gfm": "^3.0.1",
     "remark-math": "^5.1.1",
     "swr": "^2.5.1",
-    "use-clipboard-copy": "^0.2.0",
-    "use-constant": "^1.1.1"
+    "use-clipboard-copy": "^0.2.0"
   },
   "devDependencies": {
     "@opennextjs/cloudflare": "1.20.20",
@@ -68,7 +64,6 @@
     "@types/node": "20.19.43",
     "@types/react": "19.3.3",
     "@types/react-dom": "^19.3.0",
-    "@types/react-pdf": "^6.2.0",
     "@types/react-syntax-highlighter": "^15.5.6",
     "autoprefixer": "^10.4.13",
     "eslint": "9.39.5",
