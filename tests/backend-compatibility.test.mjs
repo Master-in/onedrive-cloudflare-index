@@ -60,17 +60,30 @@ test('root listing uses one Redis command and one Graph call, path segments reta
   assert.equal(index.encodePath('/one/#x'), ':/Shared%20root/one/%23x')
 })
 test('Personal Vault never reaches a listing and cannot be deep-linked as a file', async () => {
-  const vault = { id: 'v', name: 'Personal Vault', size: 0, specialFolder: { name: 'vault' } }
+  // The shape a consumer tenant actually returns for the vault, captured from the live API: no
+  // 'folder', no 'file', and specialFolder null - while its sibling 'documents' and 'attachments'
+  // do carry specialFolder. A marker-only check therefore hides nothing on that tenant.
+  const vault = { id: 'v', name: '个人保管库', size: 0, specialFolder: null }
+  const documents = { id: 'd', name: '文档', size: 0, folder: { childCount: 1 }, specialFolder: { name: 'documents' } }
   const normal = { id: 'f', name: 'notes.txt', size: 12, file: { mimeType: 'text/plain' } }
-  replies.push({ value: [vault, normal] })
+  replies.push({ value: [vault, documents, normal] })
   const r = await call(index, { path: '/' })
   assert.equal(r.code, 200)
-  assert.deepEqual(r.body.folder.value.map((x) => x.name), ['notes.txt'], 'the vault row must be dropped')
+  assert.deepEqual(
+    r.body.folder.value.map((x) => x.name),
+    ['文档', 'notes.txt'],
+    'the facet-less vault row must be dropped while ordinary folders and files stay'
+  )
   assert.match(calls[0][2].params.$select, /specialFolder/, 'the marker has to be requested or it is invisible')
 
+  // A tenant that does publish the documented marker must be handled too.
+  assert.equal(index.isPersonalVault({ name: 'Personal Vault', specialFolder: { name: 'vault' } }), true)
+  assert.equal(index.isPersonalVault({ name: 'notes.txt', size: 1, file: { mimeType: 'text/plain' } }), false)
+  assert.equal(index.isPersonalVault({ name: '文档', folder: { childCount: 0 } }), false)
+
   // A deep link still reaches the vault item itself, which has neither facet.
-  replies.push({ id: 'v', name: 'Personal Vault', size: 0, specialFolder: { name: 'vault' } })
-  const deep = await call(index, { path: '/Personal Vault' })
+  replies.push({ id: 'v', name: '个人保管库', size: 0, specialFolder: null })
+  const deep = await call(index, { path: '/个人保管库' })
   assert.equal(deep.code, 403)
   assert.equal(deep.body.code, 'vault-forbidden')
   assert.equal(deep.headers['cache-control'], 'private, no-store')

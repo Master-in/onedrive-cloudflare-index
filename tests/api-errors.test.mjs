@@ -116,11 +116,14 @@ test('a rejected refresh grant is 403 token-refresh-rejected, never a retry loop
 
 test('a healthy directory request is unchanged: one Graph call, public cache, no code field', async () => {
   db.set('test:access_token', 'tok')
-  http.get = async (...args) => { calls.push(['get', ...args]); return { data: { value: [{ name: 'a.txt' }] } } }
+  // A real child carries a facet; a bare name is the shape Personal Vault arrives in, and the
+  // API hides that, so a fixture without 'file' or 'folder' describes something Graph never sends.
+  const listing = { value: [{ name: 'a.txt', size: 1, file: { mimeType: 'text/plain' } }] }
+  http.get = async (...args) => { calls.push(['get', ...args]); return { data: listing } }
   const { res, escaped } = await call(index, { path: '/' })
   assert.equal(escaped, null)
   assert.equal(res.code, 200)
-  assert.deepEqual(res.body, { folder: { value: [{ name: 'a.txt' }] } })
+  assert.deepEqual(res.body, { folder: listing })
   assert.equal(res.body.code, undefined, 'success must not carry an error code')
   assert.equal(res.headers['cache-control'], config.cacheControlHeader)
   assert.equal(calls.length, 1)

@@ -14,19 +14,28 @@ const basePath = pathPosix.resolve('/', siteConfig.baseDirectory)
 
 /**
  * Personal Vault is a protected area Graph does not expose to third-party apps: its children
- * cannot be read at all, so a listing must not offer it. The documented marker is
- * specialFolder.name === 'vault', and $select requests it precisely so this check can rely on it.
+ * cannot be read at all, so a listing must not offer it.
  *
- * The check stays marker-only on purpose. A child that merely lacks both 'folder' and 'file' is
- * not proof of a vault: fixtures, older Graph shapes and trimmed responses produce such items,
- * and hiding them would silently drop ordinary entries.
+ * Two shapes have to be recognised, because only one of them is documented:
+ *
+ *  1. specialFolder.name === 'vault'. Microsoft documents this marker, and $select requests the
+ *     field. It is the check to keep for any tenant that does return it.
+ *  2. Neither a 'folder' nor a 'file' facet. A consumer tenant was observed answering the vault
+ *     with specialFolder: null while its ordinary children carry one facet each - 'documents'
+ *     and 'attachments' do return specialFolder - so the marker alone leaves the vault visible.
+ *     Every real child of a children collection is a folder or a file, so lacking both is not a
+ *     shape Graph produces for ordinary items.
+ *
+ * Fixtures that describe a child without a facet are describing something Graph does not send;
+ * they are corrected rather than accommodated here.
  *
  * @param item A child object returned by the OneDrive children collection
  * @returns Whether the item is the Personal Vault folder
  */
 export function isPersonalVault(item: any): boolean {
   if (!item || typeof item !== 'object') return false
-  return item.specialFolder?.name === 'vault'
+  if (item.specialFolder?.name === 'vault') return true
+  return !item.folder && !item.file && typeof item.name === 'string'
 }
 
 /**

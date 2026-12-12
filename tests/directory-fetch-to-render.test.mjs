@@ -260,7 +260,9 @@ test('401 keeps the password prompt and 403 keeps the setup redirect', async () 
 test('a healthy directory is unchanged end to end', async () => {
   reset()
   db.set('test:access_token', 'tok')
-  const body = { value: [{ name: 'notes.txt', size: 12 }], '@odata.nextLink': 'https://graph.invalid/next?$skiptoken=abc' }
+  // A real child of a children collection carries a facet: a file has 'file', a folder has
+  // 'folder'. An item with neither is what Graph sends for Personal Vault, which the API hides.
+  const body = { value: [{ name: 'notes.txt', size: 12, file: { mimeType: 'text/plain' } }], '@odata.nextLink': 'https://graph.invalid/next?$skiptoken=abc' }
   http.get = async () => { counters.graphs++; return { data: body } }
   const { res, escaped } = await requestDirectory({ path: '/' })
   assert.equal(escaped, null)
