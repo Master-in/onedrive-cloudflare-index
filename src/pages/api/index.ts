@@ -13,6 +13,23 @@ import { getOdAuthTokens, storeOdAuthTokens } from '../../utils/odAuthTokenStore
 const basePath = pathPosix.resolve('/', siteConfig.baseDirectory)
 
 /**
+ * Personal Vault is a protected area Graph does not expose to third-party apps: its children
+ * cannot be read at all, so a listing must not offer it. The documented marker is
+ * specialFolder.name === 'vault', and $select requests it precisely so this check can rely on it.
+ *
+ * The check stays marker-only on purpose. A child that merely lacks both 'folder' and 'file' is
+ * not proof of a vault: fixtures, older Graph shapes and trimmed responses produce such items,
+ * and hiding them would silently drop ordinary entries.
+ *
+ * @param item A child object returned by the OneDrive children collection
+ * @returns Whether the item is the Personal Vault folder
+ */
+export function isPersonalVault(item: any): boolean {
+  if (!item || typeof item !== 'object') return false
+  return item.specialFolder?.name === 'vault'
+}
+
+/**
  * Encode the path of the file relative to the base directory
  *
  * @param path Relative path of the file to the base directory
@@ -188,13 +205,20 @@ async function handleRequest(req: NextApiRequest, res: NextApiResponse) {
   // Whether path is root, which requires some special treatment
   const isRoot = requestPath === ''
 
-  const fields = 'name,size,id,lastModifiedDateTime,folder,file,video,image'
+  // specialFolder is what identifies Personal Vault. That folder is a protected area Microsoft
+  // does not let any third-party app read: it arrives in a listing with neither 'folder' nor
+  // 'file' set, and asking for its children fails upstream. Selecting the marker lets the
+  // listing drop it instead of rendering a row that leads nowhere.
+  const fields = 'name,size,id,lastModifiedDateTime,folder,file,video,image,specialFolder'
   const headers = { Authorization: `Bearer ${accessToken}` }
   try {
     // A continuation already identifies a children collection. Always authorize the path above first.
     if (!next && cleanPath !== '') {
       const { data } = await axios.get(requestUrl, { headers, params: { $select: fields } })
       if (!('folder' in data)) {
+        // A deep link can still reach Personal Vault. It is not a file that failed to load, and
+        // saying so is better than rendering it as one.
+        if (isPersonalVault(data)) return sendFailure(res, 'vault-forbidden')
         res.setHeader('Cache-Control', cachePolicy)
         return res.status(200).json({ file: data })
       }
@@ -218,6 +242,7 @@ async function handleRequest(req: NextApiRequest, res: NextApiResponse) {
       })
       if (!nextPage) return res.status(502).json({ error: 'Unsupported Graph continuation.' })
     }
+    folder.value = Array.isArray(folder.value) ? folder.value.filter(item => !isPersonalVault(item)) : []
     res.setHeader('Cache-Control', cachePolicy)
     return res.status(200).json(nextPage ? { folder, next: nextPage } : { folder })
   } catch (error: any) {

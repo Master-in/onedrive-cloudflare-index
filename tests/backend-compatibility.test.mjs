@@ -59,6 +59,23 @@ test('root listing uses one Redis command and one Graph call, path segments reta
   assert.match(calls[0][1], /root:\/Shared%20root:\/children$/); assert.equal(r.headers['cache-control'], config.cacheControlHeader)
   assert.equal(index.encodePath('/one/#x'), ':/Shared%20root/one/%23x')
 })
+test('Personal Vault never reaches a listing and cannot be deep-linked as a file', async () => {
+  const vault = { id: 'v', name: 'Personal Vault', size: 0, specialFolder: { name: 'vault' } }
+  const normal = { id: 'f', name: 'notes.txt', size: 12, file: { mimeType: 'text/plain' } }
+  replies.push({ value: [vault, normal] })
+  const r = await call(index, { path: '/' })
+  assert.equal(r.code, 200)
+  assert.deepEqual(r.body.folder.value.map((x) => x.name), ['notes.txt'], 'the vault row must be dropped')
+  assert.match(calls[0][2].params.$select, /specialFolder/, 'the marker has to be requested or it is invisible')
+
+  // A deep link still reaches the vault item itself, which has neither facet.
+  replies.push({ id: 'v', name: 'Personal Vault', size: 0, specialFolder: { name: 'vault' } })
+  const deep = await call(index, { path: '/Personal Vault' })
+  assert.equal(deep.code, 403)
+  assert.equal(deep.body.code, 'vault-forbidden')
+  assert.equal(deep.headers['cache-control'], 'private, no-store')
+})
+
 test('nested first page distinguishes file/folder; opaque continuation makes one authorized list call', async () => {
   replies.push({folder:{}},{value:[], '@odata.nextLink':'https://graph.invalid/path?$skiptoken=a%2Bb%3D%26&$top=100'})
   const first = await call(index,{path:'/dir'}); assert.equal(calls.length,2); assert.equal(first.body.next,'a%2Bb%3D%26')

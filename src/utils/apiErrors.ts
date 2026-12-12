@@ -18,6 +18,7 @@ export type ApiErrorCode =
   | 'bad-request'
   | 'not-found'
   | 'password-required'
+  | 'vault-forbidden'
 
 export type ApiFailure = { status: number; code: ApiErrorCode; error: string }
 
@@ -31,6 +32,9 @@ const FAILURES: Record<ApiErrorCode, { status: number; error: string }> = {
   'bad-request': { status: 400, error: 'Bad request.' },
   'not-found': { status: 404, error: 'Not found.' },
   'password-required': { status: 401, error: 'Password required.' },
+  // Personal Vault is a protected area Microsoft does not expose to third-party apps, so a
+  // listing never shows it and a direct request cannot be served either.
+  'vault-forbidden': { status: 403, error: 'Personal Vault is not accessible through this site.' },
 }
 
 export function failure(code: ApiErrorCode): ApiFailure {

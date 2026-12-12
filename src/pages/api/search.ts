@@ -26,7 +26,10 @@ async function handleRequest(req: NextApiRequest, res: NextApiResponse) {
   try {
     const { data } = await axios.get(searchUrl, {
       headers,
-      params: { $select: 'id,name,file,folder,parentReference', $top: siteConfig.maxItems },
+      params: {
+        $select: 'id,name,file,folder,parentReference,specialFolder',
+        $top: siteConfig.maxItems,
+      },
     })
     const items: OdSearchResult = data.value
     // Some business drives omit parentReference.path on search. Resolve it before disclosing the name;
@@ -44,6 +47,9 @@ async function handleRequest(req: NextApiRequest, res: NextApiResponse) {
       }
     }
     const visible = items.filter(item => {
+      // Personal Vault must never surface: it is not reachable, and its name alone is information
+      // the site is not allowed to publish.
+      if (item.specialFolder?.name === 'vault') return false
       const path = publishedItemPath(item)
       return path !== null && !getAuthTokenPath(path)
     })

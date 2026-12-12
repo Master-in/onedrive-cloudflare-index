@@ -16,6 +16,9 @@ export type OdFolderObject = {
     folder?: { childCount: number; view: { sortBy: string; sortOrder: 'ascending'; viewType: 'thumbnails' } }
     image?: OdImageFile
     video?: OdVideoFile
+    // Present on Personal Vault ("vault"). The API filters that item out; the field is declared
+    // so a fixture can describe the shape Graph actually returns.
+    specialFolder?: { name: string }
   }>
 }
 export type OdFolderChildren = OdFolderObject['value'][number]
@@ -57,6 +60,7 @@ export type OdThumbnail = {
 export type OdSearchResult = Array<{
   id: string
   name: string
+  specialFolder?: { name: string }
   file?: OdFileObject
   folder?: OdFolderObject
   path: string
