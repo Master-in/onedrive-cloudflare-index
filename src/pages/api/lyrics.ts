@@ -8,6 +8,7 @@ import { guardRoute, sendFailure } from '../../utils/apiErrors'
 import { encodePath, getAccessToken, checkAuthRoute } from '.'
 import { resolveDownloadUrl } from '../../utils/graphDownload'
 import { readEmbeddedLyrics } from '../../utils/embeddedLyrics'
+import { HEADER_BYTES, toBytes } from '../../utils/lyricBytes'
 
 /**
  * Read the lyrics a song carries in its own metadata and hand them to the player.
@@ -23,10 +24,6 @@ import { readEmbeddedLyrics } from '../../utils/embeddedLyrics'
  * an M4A whose moov sits at the end (a non-faststart file) will not be found, and that is
  * reported as "no lyrics" rather than as an error.
  */
-
-// Enough for a full tag: artwork is skipped by seeking past it, and the lyric frame is
-// only ever a few kilobytes. The ceiling keeps one request from reading a whole song.
-const HEADER_BYTES = 2 * 1024 * 1024
 
 export default async function handler(req: NextApiRequest, res: NextApiResponse) {
   return guardRoute(res, '/api/lyrics', () => handleRequest(req, res))
@@ -81,11 +78,14 @@ async function readHeader(url: string): Promise<Uint8Array | null> {
       maxContentLength: HEADER_BYTES,
       timeout: 15000,
     })
-    const body = response.data
-    if (!(body instanceof ArrayBuffer) || body.byteLength === 0) return null
-    return new Uint8Array(body.byteLength > HEADER_BYTES ? body.slice(0, HEADER_BYTES) : body)
-  } catch {
-    // An unreachable or malformed response is an absent lyric, not a player failure.
+    return toBytes(response.data)
+  } catch (error) {
+    // An unreachable or malformed response is an absent lyric, not a player failure - but
+    // swallowing it silently made a broken reader look like a song without a tag, which is
+    // exactly how the Buffer/ArrayBuffer mistake survived a deploy. Name the cause, never
+    // the URL (it carries a preauthenticated signature).
+    const reason = error instanceof Error ? error.name : 'unknown'
+    console.warn('[api] /api/lyrics header read failed: ' + reason)
     return null
   }
 }
