@@ -84,7 +84,13 @@ export const LyricPanel: FC<{
               // Only the anchor carries the ref: several nodes sharing one ref would leave
               // the effect scrolling to whichever mounted last.
               ref={isAnchor ? activeRef : undefined}
-              className={`mi-lyric-line${isActive ? 'mi-lyric-line--active' : ''}${timed ? 'mi-lyric-line--seekable' : ''}`}
+              className={[
+                'mi-lyric-line',
+                isActive ? 'mi-lyric-line--active' : '',
+                timed ? 'mi-lyric-line--seekable' : '',
+              ]
+                .filter(Boolean)
+                .join(' ')}
               // Untimed lyrics have no target, so they stay plain text.
               onClick={timed ? () => onSeek(line.time) : undefined}
               role={timed ? 'button' : undefined}

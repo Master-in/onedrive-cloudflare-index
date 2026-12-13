@@ -69,7 +69,10 @@ const render = props => {
 const activeTexts = tree =>
   tree.root
     .findAllByType('p')
-    .filter(node => String(node.props.className || '').includes('mi-lyric-line--active'))
+    // Split on whitespace before matching: a class list joined without a separator still
+    // passes includes(), which is how "mi-lyric-linemi-lyric-line--seekable" shipped and
+    // disabled every lyric style in production.
+    .filter(node => String(node.props.className || '').split(/\s+/).includes('mi-lyric-line--active'))
     .map(node => node.props.children)
 
 test('exactly one line is active and it follows the clock', () => {
@@ -91,6 +94,23 @@ test('seeking backwards moves the highlight back rather than leaving it forward'
 test('a line tolerates a small early tick, so a line is not skipped by rounding', () => {
   // currentTime can land a fraction before the stamp it belongs to.
   assert.deepEqual(activeTexts(render({ currentTime: 4.95 })), ['five'])
+})
+
+test('the class list is separated, so the styles can match', () => {
+  // A regression guard for the exact production bug: the className template glued its
+  // segments together into "mi-lyric-linemi-lyric-line--seekable". Every lyric rendered,
+  // but .mi-lyric-line matched nothing, the panel showed unstyled text and the active
+  // line was never found, so it never scrolled.
+  const tree = render({ currentTime: 0 })
+  for (const node of tree.root.findAllByType('p')) {
+    const classes = String(node.props.className || '').split(/\s+/).filter(Boolean)
+    assert.ok(classes.includes('mi-lyric-line'), 'every line carries the base class: ' + node.props.className)
+    assert.ok(classes.includes('mi-lyric-line--seekable'), 'a timed line is seekable: ' + node.props.className)
+    // No token may be a run-together pair of the known classes.
+    for (const token of classes) {
+      assert.doesNotMatch(token, /mi-lyric-line.*mi-lyric-line/, 'classes are not glued: ' + token)
+    }
+  }
 })
 
 test('untimed lyrics are shown but not clickable', () => {
