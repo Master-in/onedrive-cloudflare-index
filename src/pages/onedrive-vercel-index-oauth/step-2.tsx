@@ -101,7 +101,7 @@ export default function OAuthStep2() {
               <div className="absolute top-0 right-0 p-1 opacity-60">
                 <FontAwesomeIcon icon={faExternalLinkAlt} />
               </div>
-              <pre className="overflow-x-auto whitespace-pre-wrap p-2">
+              <pre className="overflow-x-auto p-2 whitespace-pre-wrap">
                 <code>{OAUTH_ENDPOINT}</code>
               </pre>
             </a>
@@ -112,12 +112,12 @@ export default function OAuthStep2() {
               )}
             </p>
 
-            <div className="my-4 mx-auto w-2/3 overflow-hidden rounded">
+            <div className="mx-auto my-4 w-2/3 overflow-hidden rounded">
               <Image src="/images/step-2-screenshot.png" width={1466} height={607} alt="step 2 screenshot" />
             </div>
 
             <input
-              className={`my-2 w-full flex-1 rounded border bg-gray-50 p-2 font-mono text-sm font-medium focus:outline-none focus:ring dark:bg-gray-800 dark:text-white ${
+              className={`my-2 w-full flex-1 rounded border bg-gray-50 p-2 font-mono text-sm font-medium focus:ring-3 focus:outline-none dark:bg-gray-800 dark:text-white ${
                 callback.ok
                   ? 'border-green-500/50 focus:ring-green-500/30 dark:focus:ring-green-500/40'
                   : 'border-red-500/50 focus:ring-red-500/30 dark:focus:ring-red-500/40'
@@ -133,7 +133,7 @@ export default function OAuthStep2() {
             />
 
             <p className="py-1">{t('The redirect address you pasted is:')}</p>
-            <p className="my-2 overflow-hidden truncate rounded border border-gray-400/20 bg-gray-50 p-2 font-mono text-sm opacity-80 dark:bg-gray-800">
+            <p className="my-2 truncate overflow-hidden rounded border border-gray-400/20 bg-gray-50 p-2 font-mono text-sm opacity-80 dark:bg-gray-800">
               {callback.ok ? t('✅ Address accepted, it can be submitted.') : t('❌ Paste the full redirect address.')}
             </p>
 
@@ -143,7 +143,7 @@ export default function OAuthStep2() {
               </p>
             )}
 
-            <div className="mb-2 mt-6 text-right">
+            <div className="mt-6 mb-2 text-right">
               <button className="mi-button mi-primary ml-auto" disabled={!callback.ok || submitting} onClick={finish}>
                 {submitting ? (
                   <>

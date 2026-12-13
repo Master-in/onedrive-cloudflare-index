@@ -50,7 +50,7 @@ export default function OAuthStep3({ completed }: { completed: boolean }) {
                     'The access and refresh tokens stay on the server. This page and this browser received no token, code or client secret. Your drive is ready when the home page loads without asking you to sign in again.'
                   )}
                 </p>
-                <div className="mb-2 mt-6 text-right">
+                <div className="mt-6 mb-2 text-right">
                   <button className="mi-button mi-primary ml-auto" onClick={() => router.push('/')}>
                     <span>{t('Return home')}</span> <FontAwesomeIcon icon={faHome} />
                   </button>
@@ -67,7 +67,7 @@ export default function OAuthStep3({ completed }: { completed: boolean }) {
                     'Open step 2 again and paste the address your browser was redirected to. If the sign-in window closed, start the flow from the beginning so a fresh state is issued.'
                   )}
                 </p>
-                <div className="mb-2 mt-6 text-right">
+                <div className="mt-6 mb-2 text-right">
                   <button
                     className="mi-button mi-primary ml-auto"
                     onClick={() => router.push('/onedrive-vercel-index-oauth/step-2')}

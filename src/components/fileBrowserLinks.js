@@ -22,9 +22,7 @@ function getRawLink(path, token, origin = '') {
  * @param {string} [origin]
  */
 function getThumbnailLink(path, token, size = 'large', origin = '') {
-  return (
-    origin + '/api/thumbnail/?path=' + path + '&size=' + size + (token ? '&odpt=' + token : '')
-  )
+  return origin + '/api/thumbnail/?path=' + path + '&size=' + size + (token ? '&odpt=' + token : '')
 }
 
 /** `router.asPath` is the address bar: percent-encoded, and it can carry a query or a

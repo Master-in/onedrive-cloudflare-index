@@ -15,7 +15,7 @@ function LinkContainer({ title, value }: { title: string; value: string }) {
   const clipboard = useClipboard({ copiedTimeout: 1200 })
   return (
     <div>
-      <h4 className="mb-1 mt-3 text-sm font-semibold">{title}</h4>
+      <h4 className="mt-3 mb-1 text-sm font-semibold">{title}</h4>
       <div className={styles.linkBox}>
         <code>{value}</code>
         <button
@@ -86,7 +86,7 @@ export default function CustomEmbedLinkMenu({
             value={custom + getReadablePath(encodedName) + '?path=' + readablePath + suffix}
           />
           <LinkContainer title={t('Customised and encoded')} value={custom + encodedName + '?path=' + path + suffix} />
-          <button className={styles.button + ' ml-auto mt-4'} type="button" onClick={() => setMenuOpen(false)}>
+          <button className={styles.button + ' mt-4 ml-auto'} type="button" onClick={() => setMenuOpen(false)}>
             {t('Cancel')}
           </button>
         </DialogPanel>

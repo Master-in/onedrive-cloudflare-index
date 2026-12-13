@@ -31,7 +31,7 @@ export default function DefaultPreview({ file }: { file: OdFileObject }) {
             </div>
           ))}
         </dl>
-        <h3 className="mb-2 mt-5 font-semibold">{t('Hashes')}</h3>
+        <h3 className="mt-5 mb-2 font-semibold">{t('Hashes')}</h3>
         <dl className="grid gap-2">
           {[
             ['Quick XOR', hashes?.quickXorHash],
