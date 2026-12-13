@@ -51,8 +51,22 @@ const MarkdownPreview: FC<{
         <img alt={alt} src={imageSrc} title={title} width={width} height={height} style={style} />
       )
     },
-    // code: to render code blocks with react-syntax-highlighter
-    code({ className, children, inline }: ComponentPropsWithoutRef<'code'> & { node?: unknown; inline?: boolean }) {
+    // code: to render code blocks with react-syntax-highlighter.
+    // react-markdown 9 removed the `inline` flag that used to answer this question, so the
+    // renderer decides from what the node itself carries: a fenced block is either tagged with a
+    // `language-` class or spans more than one source line, while an inline span is always a
+    // single line and never has that class.
+    code({
+      className,
+      children,
+      node,
+    }: ComponentPropsWithoutRef<'code'> & {
+      node?: { position?: { start?: { line?: number }; end?: { line?: number } } }
+    }) {
+      const startLine = node?.position?.start?.line
+      const endLine = node?.position?.end?.line
+      const singleLine = typeof startLine === 'number' && startLine === endLine
+      const inline = !(className || '').startsWith('language-') && singleLine
       if (inline) {
         return <code className={className}>{children}</code>
       }

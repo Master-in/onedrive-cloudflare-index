@@ -68,11 +68,8 @@ export const VideoSurface: FC<{
   // A portrait frame would otherwise be as tall as the parent is wide, so its width is capped at
   // ratio × 70vh: that is exactly the width whose aspect-ratio height is 70vh. Landscape frames
   // keep the full parent width, so 21:9, 16:9 and 4:3 lay out exactly as before.
-  const portrait =
-    !!frameWidth && !!frameHeight && frameWidth > 0 && frameHeight > 0 && frameWidth < frameHeight
-  const frameStyle = portrait
-    ? { aspectRatio: ratio, maxWidth: `calc(${ratio} * 70vh)` }
-    : { aspectRatio: ratio }
+  const portrait = !!frameWidth && !!frameHeight && frameWidth > 0 && frameHeight > 0 && frameWidth < frameHeight
+  const frameStyle = portrait ? { aspectRatio: ratio, maxWidth: `calc(${ratio} * 70vh)` } : { aspectRatio: ratio }
 
   // FLV cannot be played natively: mpegts.js feeds the very same <video> element, and the
   // Video.js player reads the media events it emits. Without a src the player leaves the
@@ -89,16 +86,9 @@ export const VideoSurface: FC<{
   return (
     <VideoPlayer poster={thumbnail} title={videoName}>
       <VideoSkin className={portrait ? 'media-container--portrait' : undefined} style={frameStyle}>
-        <Video
-          ref={videoRef}
-          src={engine ? undefined : videoUrl}
-          playsInline
-          onLoadedMetadata={handleLoadedMetadata}
-        >
+        <Video ref={videoRef} src={engine ? undefined : videoUrl} playsInline onLoadedMetadata={handleLoadedMetadata}>
           {/* A key forces the browser to reload the track when the blob URL changes. */}
-          {subtitleSrc ? (
-            <track key={subtitleSrc} kind="captions" label={videoName} src={subtitleSrc} default />
-          ) : null}
+          {subtitleSrc ? <track key={subtitleSrc} kind="captions" label={videoName} src={subtitleSrc} default /> : null}
         </Video>
       </VideoSkin>
     </VideoPlayer>
@@ -249,9 +239,7 @@ const VideoPreview: FC<{ file: OdFileObject }> = ({ file }) => {
           />
 
           <DownloadButton
-            onClickCallback={() =>
-              window.open(`iina://weblink?url=${encodeURIComponent(getBaseUrl() + videoUrl)}`)
-            }
+            onClickCallback={() => window.open(`iina://weblink?url=${encodeURIComponent(getBaseUrl() + videoUrl)}`)}
             btnText="IINA"
             btnImage="/players/iina.png"
           />

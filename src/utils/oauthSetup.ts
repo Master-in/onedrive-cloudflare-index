@@ -23,7 +23,8 @@ const CALLBACK_MESSAGE: Record<CallbackProblem, string> = {
  * client-side hint only; the server repeats every check and is the authority.
  */
 export function checkCallbackUrl(raw: string, redirectUri: string): CallbackCheck {
-  if (typeof raw !== 'string' || !raw.trim()) return { ok: false, problem: 'malformed', message: CALLBACK_MESSAGE.malformed }
+  if (typeof raw !== 'string' || !raw.trim())
+    return { ok: false, problem: 'malformed', message: CALLBACK_MESSAGE.malformed }
   let callback: URL
   let expected: URL
   try {
@@ -77,10 +78,7 @@ export function describeOAuthStatus(status: number): OAuthOutcome {
  * state/PKCE cookie issued by its GET is present. The body carries an address, never
  * a token or a code that this module stores.
  */
-export async function submitRedirectUrl(
-  redirectUrl: string,
-  fetchImpl?: typeof fetch
-): Promise<OAuthOutcome> {
+export async function submitRedirectUrl(redirectUrl: string, fetchImpl?: typeof fetch): Promise<OAuthOutcome> {
   const doFetch = fetchImpl ?? globalThis.fetch
   if (typeof doFetch !== 'function') return { ok: false, status: 0, message: 'This browser cannot reach the server.' }
   try {

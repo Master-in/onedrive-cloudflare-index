@@ -70,11 +70,7 @@ async function handleRequest(req: NextApiRequest, res: NextApiResponse) {
 
     // Observed: this item's metadata response carries no @microsoft.graph.downloadUrl, so the
     // documented /content endpoint is used instead of reporting a missing file.
-    const downloadUrl = await resolveDownloadUrl(
-      requestUrl,
-      accessToken,
-      data['@microsoft.graph.downloadUrl']
-    )
+    const downloadUrl = await resolveDownloadUrl(requestUrl, accessToken, data['@microsoft.graph.downloadUrl'])
 
     if (downloadUrl === null) {
       // Only a 404 (folder or stream-less item) reaches this branch; other failures are typed.

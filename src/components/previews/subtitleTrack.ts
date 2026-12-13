@@ -18,7 +18,10 @@ export interface SubtitleTrackResult {
 }
 
 export interface SubtitleTrackOptions {
-  get: (url: string, config: { responseType: 'blob'; signal: AbortSignal }) => Promise<{
+  get: (
+    url: string,
+    config: { responseType: 'blob'; signal: AbortSignal }
+  ) => Promise<{
     data: unknown
   }>
   createObjectURL: (data: unknown) => string
@@ -68,7 +71,10 @@ export function loadSubtitleTrack(
   }
 
   const result = Promise.resolve(requested)
-    .then(response => toBlobUrl(response && response.data), () => null)
+    .then(
+      response => toBlobUrl(response && response.data),
+      () => null
+    )
     // Belt and braces: the two handlers above cover every path today, but the caller mounts
     // this without a rejection handler, so the contract has to hold by construction.
     .catch(() => null)

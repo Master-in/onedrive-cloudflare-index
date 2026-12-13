@@ -47,10 +47,14 @@ export default function Navbar() {
   const [dialog, setDialog] = useState<'search' | 'logout' | null>(null)
   const cancelRef = useRef<HTMLButtonElement>(null)
 
-  useHotkeys('ctrl+k, meta+k', e => {
-    e.preventDefault()
-    if (!dialog) setDialog('search')
-  }, [dialog])
+  useHotkeys(
+    'ctrl+k, meta+k',
+    e => {
+      e.preventDefault()
+      if (!dialog) setDialog('search')
+    },
+    [dialog]
+  )
 
   const clearTokens = () => {
     siteConfig.protectedRoutes.forEach(r => localStorage.removeItem(r))
@@ -68,8 +72,15 @@ export default function Navbar() {
           <span>{siteConfig.title}</span>
         </Link>
         <div className="mi-app-actions">
-          <button type="button" className="mi-search-trigger" aria-haspopup="dialog" onClick={() => setDialog('search')} aria-label={t('Search ...')}>
-            <FontAwesomeIcon icon={faSearch} /><span>{t('Search ...')}</span>
+          <button
+            type="button"
+            className="mi-search-trigger"
+            aria-haspopup="dialog"
+            onClick={() => setDialog('search')}
+            aria-label={t('Search ...')}
+          >
+            <FontAwesomeIcon icon={faSearch} />
+            <span>{t('Search ...')}</span>
             <kbd aria-hidden="true">{os === 'mac' ? '⌘ K' : 'Ctrl K'}</kbd>
           </button>
           <SwitchLang />
@@ -81,17 +92,34 @@ export default function Navbar() {
               <MenuItems className="mi-menu">
                 {siteConfig.links.map(link => (
                   <MenuItem key={link.link}>
-                    {({ focus }) => <a data-active={focus} href={link.link} target="_blank" rel="noopener noreferrer">
-                      <FontAwesomeIcon icon={getBrandIcon(link.name.toLowerCase())} />{t(link.name)}
-                    </a>}
+                    {({ focus }) => (
+                      <a data-active={focus} href={link.link} target="_blank" rel="noopener noreferrer">
+                        <FontAwesomeIcon icon={getBrandIcon(link.name.toLowerCase())} />
+                        {t(link.name)}
+                      </a>
+                    )}
                   </MenuItem>
                 ))}
-                {siteConfig.email && <MenuItem>{({ focus }) => <a data-active={focus} href={siteConfig.email}>
-                  <FontAwesomeIcon icon={faEnvelope} />{t('Email')}
-                </a>}</MenuItem>}
-                {tokenPresent && <MenuItem>{({ focus }) => <button data-active={focus} type="button" onClick={() => setDialog('logout')}>
-                  <FontAwesomeIcon icon={faSignOutAlt} />{t('Logout')}
-                </button>}</MenuItem>}
+                {siteConfig.email && (
+                  <MenuItem>
+                    {({ focus }) => (
+                      <a data-active={focus} href={siteConfig.email}>
+                        <FontAwesomeIcon icon={faEnvelope} />
+                        {t('Email')}
+                      </a>
+                    )}
+                  </MenuItem>
+                )}
+                {tokenPresent && (
+                  <MenuItem>
+                    {({ focus }) => (
+                      <button data-active={focus} type="button" onClick={() => setDialog('logout')}>
+                        <FontAwesomeIcon icon={faSignOutAlt} />
+                        {t('Logout')}
+                      </button>
+                    )}
+                  </MenuItem>
+                )}
               </MenuItems>
             </Menu>
           )}
@@ -105,11 +133,20 @@ export default function Navbar() {
             t('clearing them means that you will need to re-enter the passwords again.')}
         </Description>
         <ul className="mi-token-list">
-          {siteConfig.protectedRoutes.map(route => <li key={route}><FontAwesomeIcon icon={faKey} />{route}</li>)}
+          {siteConfig.protectedRoutes.map(route => (
+            <li key={route}>
+              <FontAwesomeIcon icon={faKey} />
+              {route}
+            </li>
+          ))}
         </ul>
         <div className="mi-dialog-actions">
-          <button type="button" className="mi-button" ref={cancelRef} onClick={() => setDialog(null)}>{t('Cancel')}</button>
-          <button type="button" className="mi-button mi-danger" onClick={clearTokens}>{t('Clear all')}</button>
+          <button type="button" className="mi-button" ref={cancelRef} onClick={() => setDialog(null)}>
+            {t('Cancel')}
+          </button>
+          <button type="button" className="mi-button mi-danger" onClick={clearTokens}>
+            {t('Clear all')}
+          </button>
         </div>
       </ShellDialog>
     </header>

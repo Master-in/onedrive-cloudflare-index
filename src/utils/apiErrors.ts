@@ -72,11 +72,7 @@ export function classify(error: unknown): ApiErrorCode {
 }
 
 /** Runs a route body; an unexpected throw becomes a JSON 502 rather than an HTML 500 page. */
-export async function guardRoute(
-  res: NextApiResponse,
-  route: string,
-  body: () => Promise<unknown>
-): Promise<unknown> {
+export async function guardRoute(res: NextApiResponse, route: string, body: () => Promise<unknown>): Promise<unknown> {
   try {
     return await body()
   } catch (error) {

@@ -38,12 +38,19 @@ async function handleRequest(req: NextApiRequest, res: NextApiResponse) {
     for (let start = 0; start < unresolved.length; start += 20) {
       const group = unresolved.slice(start, start + 20)
       const requests = group.map((item, i) => ({
-        id: String(i), method: 'GET', url: `/me/drive/items/${encodeURIComponent(item.id)}?$select=id,parentReference`,
+        id: String(i),
+        method: 'GET',
+        url: `/me/drive/items/${encodeURIComponent(item.id)}?$select=id,parentReference`,
       }))
-      const { data: batch } = await axios.post(apiConfig.driveApi.replace(/\/me\/drive$/, '/$batch'), { requests }, { headers })
+      const { data: batch } = await axios.post(
+        apiConfig.driveApi.replace(/\/me\/drive$/, '/$batch'),
+        { requests },
+        { headers }
+      )
       for (const reply of batch.responses) {
         const item = group[Number(reply.id)]
-        if (item && reply.status === 200 && reply.body?.id === item.id) item.parentReference = reply.body.parentReference
+        if (item && reply.status === 200 && reply.body?.id === item.id)
+          item.parentReference = reply.body.parentReference
       }
     }
     const visible = items.filter(item => {

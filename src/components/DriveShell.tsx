@@ -23,12 +23,18 @@ export default function DriveShell() {
   const current = segments[segments.length - 1]
   return (
     <div className="mi-shell">
-      <Head><title>{current ? current + ' · ' + siteConfig.title : siteConfig.title}</title></Head>
-      <a className="mi-skip" href="#drive-content">{t('Skip to content')}</a>
+      <Head>
+        <title>{current ? current + ' · ' + siteConfig.title : siteConfig.title}</title>
+      </Head>
+      <a className="mi-skip" href="#drive-content">
+        {t('Skip to content')}
+      </a>
       <Navbar />
       <main id="drive-content" className="mi-wrap mi-main" tabIndex={-1}>
         <header className="mi-page-heading">
-          <p className="mi-overline"><FontAwesomeIcon icon={faCloud} /> OneDrive</p>
+          <p className="mi-overline">
+            <FontAwesomeIcon icon={faCloud} /> OneDrive
+          </p>
           <h1>{current || t('All files')}</h1>
         </header>
         <div className="mi-toolbar">

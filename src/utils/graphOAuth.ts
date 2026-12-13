@@ -19,8 +19,15 @@ export async function requestTokens(grant: Record<string, string>): Promise<Toke
     })
     const expiry = Number(data.expires_in)
     const refreshToken = data.refresh_token ?? grant.refresh_token
-    if (!data.access_token || typeof data.access_token !== 'string' || !refreshToken || typeof refreshToken !== 'string' ||
-        !Number.isSafeInteger(expiry) || expiry <= 0) return null
+    if (
+      !data.access_token ||
+      typeof data.access_token !== 'string' ||
+      !refreshToken ||
+      typeof refreshToken !== 'string' ||
+      !Number.isSafeInteger(expiry) ||
+      expiry <= 0
+    )
+      return null
     return { accessToken: data.access_token, accessTokenExpiry: expiry, refreshToken }
   } catch (error: any) {
     if (error?.response?.data?.error === 'invalid_grant') return null
@@ -33,7 +40,8 @@ export async function storeOwnerTokens(tokens: Tokens): Promise<boolean> {
   const owner = typeof siteConfig.userPrincipalName === 'string' ? siteConfig.userPrincipalName.trim() : ''
   if (!owner) return false
   const { data } = await axios.get(apiConfig.driveApi.replace(/\/drive$/, ''), {
-    headers: { Authorization: `Bearer ${tokens.accessToken}` }, params: { $select: 'userPrincipalName' },
+    headers: { Authorization: `Bearer ${tokens.accessToken}` },
+    params: { $select: 'userPrincipalName' },
   })
   const identity = typeof data?.userPrincipalName === 'string' ? data.userPrincipalName.trim().toLowerCase() : ''
   if (!identity || identity !== owner.toLowerCase()) return false

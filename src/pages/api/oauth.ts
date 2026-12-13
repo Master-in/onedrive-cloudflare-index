@@ -35,9 +35,16 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
     const challenge = createHash('sha256').update(verifier).digest('base64url')
     res.setHeader('Set-Cookie', flowCookie(`${state}.${verifier}`, 600))
     const url = new URL(apiConfig.authApi.replace(/\/token$/, '/authorize'))
-    url.search = new URLSearchParams({ client_id: apiConfig.clientId, redirect_uri: apiConfig.redirectUri,
-      response_type: 'code', response_mode: 'query', scope: apiConfig.scope, state,
-      code_challenge: challenge, code_challenge_method: 'S256' }).toString()
+    url.search = new URLSearchParams({
+      client_id: apiConfig.clientId,
+      redirect_uri: apiConfig.redirectUri,
+      response_type: 'code',
+      response_mode: 'query',
+      scope: apiConfig.scope,
+      state,
+      code_challenge: challenge,
+      code_challenge_method: 'S256',
+    }).toString()
     return res.redirect(302, url.toString())
   }
   if (req.method !== 'POST') {
@@ -50,10 +57,21 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
   try {
     const callback = new URL(req.body.redirectUrl)
     const expected = new URL(apiConfig.redirectUri)
-    if (callback.origin !== expected.origin || callback.pathname !== expected.pathname || callback.username || callback.password ||
-        callback.searchParams.get('state') !== state || !callback.searchParams.get('code')) return res.status(400).end()
-    const tokens = await requestTokens({ grant_type: 'authorization_code', code: callback.searchParams.get('code')!,
-      redirect_uri: apiConfig.redirectUri, code_verifier: verifier })
+    if (
+      callback.origin !== expected.origin ||
+      callback.pathname !== expected.pathname ||
+      callback.username ||
+      callback.password ||
+      callback.searchParams.get('state') !== state ||
+      !callback.searchParams.get('code')
+    )
+      return res.status(400).end()
+    const tokens = await requestTokens({
+      grant_type: 'authorization_code',
+      code: callback.searchParams.get('code')!,
+      redirect_uri: apiConfig.redirectUri,
+      code_verifier: verifier,
+    })
     if (!tokens) return res.status(400).end()
     if (!(await storeOwnerTokens(tokens))) return res.status(403).end()
     return res.status(204).end()

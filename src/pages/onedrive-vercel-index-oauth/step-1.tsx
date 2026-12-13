@@ -24,15 +24,12 @@ export default function OAuthStep1() {
 
       <Navbar />
       <main className="mi-wrap mi-main mi-setup">
-
         <div className="w-full">
           <div className="mi-setup-card">
             <div className="mx-auto w-52">
               <Image src="/images/fabulous-fireworks.png" width={912} height={912} alt="fabulous fireworks" priority />
             </div>
-            <h1 className="mb-4 text-center text-2xl font-bold">
-              {t('Welcome to your new onedrive-vercel-index 🎉')}
-            </h1>
+            <h1 className="mb-4 text-center text-2xl font-bold">{t('Welcome to your new onedrive-vercel-index 🎉')}</h1>
 
             <h3 className="mt-4 mb-2 text-lg font-medium">{t('Step 1/3: Preparations')}</h3>
 
@@ -69,7 +66,9 @@ export default function OAuthStep1() {
             {!apiConfig.clientId && (
               <p className="py-1 text-sm font-medium text-red-400">
                 <FontAwesomeIcon icon={faExclamationCircle} className="mr-1" />
-                {t('No app ID is configured yet. Set NEXT_PUBLIC_MS_CLIENT_ID and MS_CLIENT_SECRET, redeploy, then restart this setup.')}
+                {t(
+                  'No app ID is configured yet. Set NEXT_PUBLIC_MS_CLIENT_ID and MS_CLIENT_SECRET, redeploy, then restart this setup.'
+                )}
               </p>
             )}
 
@@ -140,9 +139,9 @@ export default function OAuthStep1() {
 
             <p className="py-1 text-sm font-medium">
               <Trans>
-                <FontAwesomeIcon icon={faExclamationTriangle} className="mr-1 text-yellow-400" /> If anything is
-                missing or incorrect, set the matching environment variables in your deployment (public values must be
-                rebuilt, the secret must stay server-side) and redeploy this instance.
+                <FontAwesomeIcon icon={faExclamationTriangle} className="mr-1 text-yellow-400" /> If anything is missing
+                or incorrect, set the matching environment variables in your deployment (public values must be rebuilt,
+                the secret must stay server-side) and redeploy this instance.
               </Trans>
             </p>
 

@@ -35,9 +35,7 @@ export default function OAuthStep3({ completed }: { completed: boolean }) {
                 priority
               />
             </div>
-            <h1 className="mb-4 text-center text-2xl font-bold">
-              {t('Welcome to your new onedrive-vercel-index 🎉')}
-            </h1>
+            <h1 className="mb-4 text-center text-2xl font-bold">{t('Welcome to your new onedrive-vercel-index 🎉')}</h1>
 
             <h3 className="mt-4 mb-2 text-lg font-medium">{t('Step 3/3: Setup complete')}</h3>
 

@@ -6,7 +6,13 @@ import { Dialog, DialogBackdrop, DialogPanel } from '@headlessui/react'
  * opener. Headless UI v2 renders the dialog through a portal and its initialFocus prop takes
  * the same mutable ref shape returned by useRef<HTMLElement | null>(null).
  */
-export default function ShellDialog({ open, onClose, initialFocus, children, wide = false }: {
+export default function ShellDialog({
+  open,
+  onClose,
+  initialFocus,
+  children,
+  wide = false,
+}: {
   open: boolean
   onClose: () => void
   initialFocus?: RefObject<HTMLElement | null>

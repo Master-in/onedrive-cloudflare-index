@@ -2,7 +2,7 @@ import '@fortawesome/fontawesome-svg-core/styles.css'
 
 import '../styles/globals.css'
 import '../styles/markdown-github.css'
-import { Analytics } from '@vercel/analytics/react';
+import { Analytics } from '@vercel/analytics/react'
 
 // Register through the same ESM entry @fortawesome/react-fontawesome imports: requiring the
 // CommonJS build gave _app and the components different library objects (React #418 mismatch).

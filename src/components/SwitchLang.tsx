@@ -14,8 +14,14 @@ function rememberLocale(code: string) {
 }
 
 const names: Record<string, string> = {
-  'de-DE': 'Deutsch', en: 'English', es: 'Español', 'zh-CN': '简体中文',
-  hi: 'हिन्दी', id: 'Bahasa Indonesia', 'tr-TR': 'Türkçe', 'zh-TW': '繁體中文',
+  'de-DE': 'Deutsch',
+  en: 'English',
+  es: 'Español',
+  'zh-CN': '简体中文',
+  hi: 'हिन्दी',
+  id: 'Bahasa Indonesia',
+  'tr-TR': 'Türkçe',
+  'zh-TW': '繁體中文',
 }
 
 export default function SwitchLang() {
@@ -31,9 +37,15 @@ export default function SwitchLang() {
         {locales?.map(code => (
           <MenuItem key={code}>
             {({ focus }) => (
-              <Link href={{ pathname, query }} as={asPath} locale={code} lang={code} data-active={focus}
+              <Link
+                href={{ pathname, query }}
+                as={asPath}
+                locale={code}
+                lang={code}
+                data-active={focus}
                 aria-current={locale === code ? 'true' : undefined}
-                onClick={() => rememberLocale(code)}>
+                onClick={() => rememberLocale(code)}
+              >
                 <span>{names[code] || code}</span>
                 {locale === code && <FontAwesomeIcon className="ml-auto" icon={faCheck} />}
               </Link>

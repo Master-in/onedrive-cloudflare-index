@@ -20,8 +20,14 @@ export default function SwitchLayout() {
   return (
     <div className="mi-segments" role="group" aria-label={t('View')}>
       {layouts.map(layout => (
-        <button type="button" key={layout.id} aria-pressed={selected === layout.name}
-          title={t(layout.name)} aria-label={t(layout.name)} onClick={() => setPreferred(layout)}>
+        <button
+          type="button"
+          key={layout.id}
+          aria-pressed={selected === layout.name}
+          title={t(layout.name)}
+          aria-label={t(layout.name)}
+          onClick={() => setPreferred(layout)}
+        >
           <FontAwesomeIcon icon={layout.icon} />
           <span>{t(layout.name)}</span>
         </button>

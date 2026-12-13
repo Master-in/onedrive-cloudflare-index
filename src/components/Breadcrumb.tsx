@@ -26,7 +26,17 @@ export default function Breadcrumb({ segments }: { segments: string[] }) {
             {i === segments.length - 1 ? (
               <span aria-current="page">{segment}</span>
             ) : (
-              <Link href={'/' + segments.slice(0, i + 1).map(encodeURIComponent).join('/')}>{segment}</Link>
+              <Link
+                href={
+                  '/' +
+                  segments
+                    .slice(0, i + 1)
+                    .map(encodeURIComponent)
+                    .join('/')
+                }
+              >
+                {segment}
+              </Link>
             )}
           </li>
         ))}

@@ -27,13 +27,7 @@ const COPY: Record<DirectoryError['kind'], { icon: IconDefinition; title: string
  * page can never be echoed into the page. Retry is offered only when retrying can
  * plausibly help, and a genuine 404 is never presented as a retryable fault.
  */
-export default function DirectoryErrorState({
-  error,
-  onRetry,
-}: {
-  error: DirectoryError
-  onRetry?: () => void
-}) {
+export default function DirectoryErrorState({ error, onRetry }: { error: DirectoryError; onRetry?: () => void }) {
   const { t } = useTranslation()
   const copy = COPY[error.kind] ?? COPY.unknown
 

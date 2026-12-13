@@ -3,7 +3,12 @@ import Image from 'next/image'
 import { useRouter } from 'next/router'
 import { useState } from 'react'
 import { FontAwesomeIcon } from '@fortawesome/react-fontawesome'
-import { faArrowRight, faExclamationCircle, faExclamationTriangle, faExternalLinkAlt } from '@fortawesome/free-solid-svg-icons'
+import {
+  faArrowRight,
+  faExclamationCircle,
+  faExclamationTriangle,
+  faExternalLinkAlt,
+} from '@fortawesome/free-solid-svg-icons'
 import { useTranslation, Trans } from 'next-i18next'
 import { serverSideTranslations } from '../../utils/i18nServer'
 
@@ -61,16 +66,14 @@ export default function OAuthStep2() {
                 priority
               />
             </div>
-            <h1 className="mb-4 text-center text-2xl font-bold">
-              {t('Welcome to your new onedrive-vercel-index 🎉')}
-            </h1>
+            <h1 className="mb-4 text-center text-2xl font-bold">{t('Welcome to your new onedrive-vercel-index 🎉')}</h1>
 
             <h3 className="mt-4 mb-2 text-lg font-medium">{t('Step 2/3: Authorise with Microsoft')}</h3>
 
             <p className="py-1 text-sm font-medium text-red-400">
               <Trans>
-                <FontAwesomeIcon icon={faExclamationCircle} className="mr-1" /> If you are not the owner of this website,
-                stop now, as continuing with this process may expose your personal files in OneDrive.
+                <FontAwesomeIcon icon={faExclamationCircle} className="mr-1" /> If you are not the owner of this
+                website, stop now, as continuing with this process may expose your personal files in OneDrive.
               </Trans>
             </p>
 
