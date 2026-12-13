@@ -101,6 +101,24 @@ test('untimed lyrics are shown but not clickable', () => {
   assert.ok(lines.every(node => node.props.onClick === undefined), 'no line is a seek target')
 })
 
+test('a bilingual pair on one stamp lights up together', () => {
+  // The real file puts the Japanese original and the Chinese translation on the same
+  // timestamp. Highlighting only the row that sorts last made the translation look like
+  // the only lyric, with the original sitting dim above it.
+  const bilingual = [
+    { time: 19.5, text: 'そっと開いたドアの向こうに' },
+    { time: 19.5, text: '悄然开启的大门那边' },
+    { time: 24.69, text: '壊れそうな世界はある' },
+    { time: 24.69, text: '有着濒临崩坏的世界' },
+  ]
+  const tree = render({ lines: bilingual, currentTime: 20 })
+  const active = tree.root.findAllByType('p').filter(n => String(n.props.className || '').includes('mi-lyric-line--active'))
+  assert.deepEqual(
+    active.map(n => n.props.children),
+    ['そっと開いたドアの向こうに', '悄然开启的大门那边']
+  )
+})
+
 test('clicking a timed line seeks to its stamp', () => {
   const seeks = []
   const tree = render({ onSeek: time => seeks.push(time) })

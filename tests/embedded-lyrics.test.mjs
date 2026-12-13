@@ -66,6 +66,31 @@ test('one- and two-digit fractions are tenths and hundredths, not milliseconds',
   assert.equal(parseLrc('[00:01.005]a').lines[0].time, 1.005)
 })
 
+test('a karaoke line collapses to one entry instead of one per character', () => {
+  // The real file on the drive stores its Japanese lines this way, one stamp per glyph:
+  //   [00:19.500]そ[00:19.900]っ[00:20.190]と...
+  // Reading each stamp as a line turned a 46-line song into 530 duplicated rows.
+  const karaoke = '[00:19.500]そ[00:19.900]っ[00:20.190]と[00:20.730]開いた'
+  const parsed = parseLrc(karaoke + '\n[00:19.500]悄然开启的大门那边')
+  assert.equal(parsed.timed, true)
+  assert.deepEqual(parsed.lines.map(l => l.text), ['そっと開いた', '悄然开启的大门那边'])
+  // Timed at the first stamp of the run, so the sentence appears as it is sung.
+  assert.deepEqual(parsed.lines.map(l => l.time), [19.5, 19.5])
+})
+
+test('a repeated-chorus prefix still yields one entry per stamp', () => {
+  // [00:03.00][00:09.00]same words is NOT karaoke: the stamps are all up front.
+  const parsed = parseLrc('[00:03.00][00:09.00]the same chorus')
+  assert.deepEqual(parsed.lines.map(l => l.text), ['the same chorus', 'the same chorus'])
+  assert.deepEqual(parsed.lines.map(l => l.time), [3, 9])
+})
+
+test('a karaoke line and its translation share one timestamp', () => {
+  const parsed = parseLrc('[00:19.500]そ[00:19.900]っ[00:20.190]と\n[00:19.500]translation')
+  const at195 = parsed.lines.filter(l => l.time === 19.5)
+  assert.equal(at195.length, 2, 'original and translation both land at 19.5s')
+})
+
 test('metadata stamps such as [ar:] and [ti:] are not mistaken for timing', () => {
   const parsed = parseLrc('[ar:someone]\n[ti:a song]\n[00:05.00]real line')
   assert.equal(parsed.timed, true)

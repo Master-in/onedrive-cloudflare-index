@@ -31,6 +31,9 @@ export const LyricPanel: FC<{
   // A ref, not state: the scroll handler must not re-render the list on every pixel.
   const manualUntil = useRef(0)
 
+  // The index of the last line the clock has reached. Its timestamp is what identifies the
+  // active group: bilingual files put the original and the translation on the same stamp,
+  // and both should light up together rather than only the one that sorts last.
   const active = useMemo(() => {
     if (!timed || lines.length === 0) return -1
     let found = -1
@@ -40,6 +43,8 @@ export const LyricPanel: FC<{
     }
     return found
   }, [lines, timed, currentTime])
+
+  const activeTime = active >= 0 ? lines[active].time : null
 
   useEffect(() => {
     const list = listRef.current
@@ -69,11 +74,16 @@ export const LyricPanel: FC<{
         tabIndex={0}
       >
         {lines.map((line, index) => {
-          const isActive = index === active
+          // Every line sharing the active timestamp is highlighted, so a bilingual pair
+          // reads as one lyric rather than as one lit row and one dim one.
+          const isActive = activeTime !== null && line.time === activeTime
+          const isAnchor = index === active
           return (
             <p
               key={`${line.time}-${index}`}
-              ref={isActive ? activeRef : undefined}
+              // Only the anchor carries the ref: several nodes sharing one ref would leave
+              // the effect scrolling to whichever mounted last.
+              ref={isAnchor ? activeRef : undefined}
               className={`mi-lyric-line${isActive ? 'mi-lyric-line--active' : ''}${timed ? 'mi-lyric-line--seekable' : ''}`}
               // Untimed lyrics have no target, so they stay plain text.
               onClick={timed ? () => onSeek(line.time) : undefined}

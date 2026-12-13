@@ -88,6 +88,63 @@ function deunsync(bytes: Uint8Array): Uint8Array {
   return out.subarray(0, w)
 }
 
+const STAMP = /\[(\d{1,3}):(\d{1,2})(?:[.:](\d{1,3}))?\]/g
+
+/** Seconds for one stamp captured by STAMP. */
+function stampTime(match: RegExpMatchArray): number {
+  const minutes = Number(match[1])
+  const seconds = Number(match[2])
+  // One or two fraction digits mean tenths/hundredths; three mean milliseconds.
+  const fraction = match[3] ? Number('0.' + match[3]) : 0
+  return minutes * 60 + seconds + fraction
+}
+
+/**
+ * Split one physical line into its stamps and the text that belongs to each.
+ *
+ * Two shapes have to be told apart, and the difference is not cosmetic:
+ *
+ *   [00:19.500]そっと開いた...
+ *       one stamp, then the whole sentence - an ordinary LRC line.
+ *
+ *   [00:19.500]そ[00:19.900]っ[00:20.190]と...
+ *       a stamp before every character - a karaoke line. Reading each stamp as its own
+ *       line duplicates the sentence once per character, which is what turned a 46-line
+ *       song into 530 near-identical rows.
+ *
+ * A line is karaoke when it carries more than one stamp *and* the stamps are interleaved
+ * with text rather than all sitting in a prefix (a prefix is a repeated-chorus LRC line).
+ * A karaoke line is collapsed to one entry at its first stamp, keeping the concatenated
+ * text; the per-character timing is dropped, because this panel scrolls by line.
+ */
+function lineSegments(line: string): { time: number; text: string }[] {
+  const stamps = [...line.matchAll(STAMP)]
+  if (stamps.length === 0) return []
+
+  const body = line.replace(/\[[^\]]*\]/g, '').trim()
+
+  if (stamps.length === 1) return [{ time: stampTime(stamps[0]), text: body }]
+
+  // Are all the stamps contiguous from the start of the line?
+  let prefixEnd = 0
+  let prefixOnly = true
+  for (const stamp of stamps) {
+    if (stamp.index !== prefixEnd) {
+      prefixOnly = false
+      break
+    }
+    prefixEnd = stamp.index + stamp[0].length
+  }
+
+  if (prefixOnly) {
+    // [00:03.00][00:09.00]same chorus - one entry per stamp, same text.
+    return stamps.map(stamp => ({ time: stampTime(stamp), text: body }))
+  }
+
+  // Karaoke: collapse to the sentence, timed at its first stamp.
+  return body === '' ? [] : [{ time: stampTime(stamps[0]), text: body }]
+}
+
 /**
  * Parse the LRC body an unsynchronised lyrics frame holds. Unstamped lines are kept
  * as a single block with time 0 so the player can still show them, just not scroll
@@ -98,27 +155,21 @@ export function parseLrc(raw: string): ParsedLyrics {
   const lines: LyricLine[] = []
   let timed = false
 
-  for (const line of raw.split('\n')) {
+  for (const line of text.split('\n')) {
     // [ar:], [ti:], [al:], [by:], [offset:] and friends are LRC metadata, not lyrics, and
     // their colon makes them look like a [mm:ss] stamp to a loose pattern. Drop them
     // before stamping so a header block never lands in the list as text at time 0.
     if (/^\[[a-zA-Z#]+:[^\]]*\]/.test(line.trim())) continue
 
-    const stamps = [...line.matchAll(/\[(\d{1,3}):(\d{1,2})(?:[.:](\d{1,3}))?\]/g)]
-    const body = line.replace(/\[[^\]]*\]/g, '').trimEnd()
-
-    if (stamps.length === 0) {
+    const segments = lineSegments(line)
+    if (segments.length === 0) {
       if (line.trim() !== '') lines.push({ time: 0, text: line.trim() })
       continue
     }
 
     timed = true
-    for (const stamp of stamps) {
-      const minutes = Number(stamp[1])
-      const seconds = Number(stamp[2])
-      // A one- or two-digit fraction means tenths/hundredths, three means milliseconds.
-      const fraction = stamp[3] ? Number('0.' + stamp[3]) : 0
-      lines.push({ time: minutes * 60 + seconds + fraction, text: body.trim() })
+    for (const segment of segments) {
+      if (segment.text !== '') lines.push(segment)
     }
   }
 
