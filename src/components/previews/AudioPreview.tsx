@@ -1,5 +1,5 @@
 import type { OdFileObject } from '../../types'
-import { FC, useState } from 'react'
+import { FC, useCallback, useEffect, useRef, useState } from 'react'
 
 import { FontAwesomeIcon } from '@fortawesome/react-fontawesome'
 import { faMusic } from '@fortawesome/free-solid-svg-icons'
@@ -11,6 +11,9 @@ import { DownloadBtnContainer, PreviewContainer } from './Containers'
 import { LoadingIcon } from '../Loading'
 import { formatModifiedDateTime } from '../../utils/fileDetails'
 import { getStoredToken } from '../../utils/protectedRouteHandler'
+import type { LyricLine } from '../../utils/embeddedLyrics'
+import AudioControls from './AudioControls'
+import LyricPanel from './LyricPanel'
 
 enum PlayerState {
   Loading,
@@ -25,10 +28,55 @@ const AudioPreview: FC<{ file: OdFileObject }> = ({ file }) => {
   const hashedToken = getStoredToken(asPath)
 
   const [playerStatus, setPlayerStatus] = useState(PlayerState.Loading)
+  const [currentTime, setCurrentTime] = useState(0)
+  const audioRef = useRef<HTMLAudioElement | null>(null)
 
   // Render audio thumbnail, and also check for broken thumbnails
   const thumbnail = `/api/thumbnail/?path=${asPath}&size=medium${hashedToken ? `&odpt=${hashedToken}` : ''}`
   const [brokenThumbnail, setBrokenThumbnail] = useState(false)
+
+  const [lyrics, setLyrics] = useState<{ timed: boolean; lines: LyricLine[] }>({ timed: false, lines: [] })
+  const [lyricsLoaded, setLyricsLoaded] = useState(false)
+
+  // Lyrics live in the song's own metadata, which only the server can range-read: the
+  // browser would have to download the whole track to find the tag (see /api/lyrics).
+  // A track without lyrics resolves to an empty list and the panel is simply not shown,
+  // so this never becomes an error state on the page.
+  useEffect(() => {
+    let active = true
+    const controller = new AbortController()
+    const query = `/api/lyrics/?path=${asPath}${hashedToken ? `&odpt=${hashedToken}` : ''}`
+
+    fetch(query, { signal: controller.signal, headers: hashedToken ? { 'od-protected-token': hashedToken } : {} })
+      .then(response => (response.ok ? response.json() : null))
+      .then(body => {
+        if (!active) return
+        const parsed = body && body.lyrics
+        if (parsed && Array.isArray(parsed.lines) && parsed.lines.length > 0) {
+          setLyrics({ timed: Boolean(parsed.timed), lines: parsed.lines })
+        }
+        setLyricsLoaded(true)
+      })
+      .catch(() => {
+        // Aborted on unmount, or no lyrics: either way the player is unaffected.
+        if (active) setLyricsLoaded(true)
+      })
+
+    return () => {
+      active = false
+      controller.abort()
+    }
+  }, [asPath, hashedToken])
+
+  const handleTimeChange = useCallback((time: number) => setCurrentTime(time), [])
+  const handleSeek = useCallback((time: number) => {
+    const element = audioRef.current
+    if (!element) return
+    element.currentTime = time
+    setCurrentTime(time)
+  }, [])
+
+  const hasLyrics = lyrics.lines.length > 0
 
   // Status is driven by the media events below rather than by a wrapper component's callbacks:
   // only the element itself reports buffering (waiting/seeking) and recovery (playing), which is
@@ -36,40 +84,42 @@ const AudioPreview: FC<{ file: OdFileObject }> = ({ file }) => {
   return (
     <>
       <PreviewContainer>
-        <div className="flex flex-col space-y-4 md:flex-row md:space-x-4">
-          <div className="relative flex aspect-square w-full items-center justify-center rounded bg-gray-100 transition-all duration-75 md:w-48 dark:bg-gray-700">
-            <div
-              className={`absolute z-20 flex h-full w-full items-center justify-center transition-all duration-300 ${
-                playerStatus === PlayerState.Loading
-                  ? 'bg-white opacity-80 dark:bg-gray-800'
-                  : 'bg-transparent opacity-0'
-              }`}
-            >
-              <LoadingIcon className="z-10 inline-block h-5 w-5 animate-spin" />
-            </div>
-
-            {!brokenThumbnail ? (
-              <div className="absolute m-4 aspect-square rounded-full shadow-lg">
-                {/* eslint-disable-next-line @next/next/no-img-element */}
-                <img
-                  className={`h-full w-full rounded-full object-cover object-top ${
-                    playerStatus === PlayerState.Playing ? 'animate-spin-slow' : ''
-                  }`}
-                  src={thumbnail}
-                  alt={file.name}
-                  onError={() => setBrokenThumbnail(true)}
-                />
+        <div className={`mi-audio${hasLyrics ? 'mi-audio--with-lyrics' : ''}`}>
+          <div className="mi-audio-art">
+            <div className="relative flex aspect-square w-full items-center justify-center rounded bg-gray-100 transition-all duration-75 dark:bg-gray-700">
+              <div
+                className={`absolute z-20 flex h-full w-full items-center justify-center transition-all duration-300 ${
+                  playerStatus === PlayerState.Loading
+                    ? 'bg-white opacity-80 dark:bg-gray-800'
+                    : 'bg-transparent opacity-0'
+                }`}
+              >
+                <LoadingIcon className="z-10 inline-block h-5 w-5 animate-spin" />
               </div>
-            ) : (
-              <FontAwesomeIcon
-                className={`z-10 h-5 w-5 ${playerStatus === PlayerState.Playing ? 'animate-spin' : ''}`}
-                icon={faMusic}
-                size="2x"
-              />
-            )}
+
+              {!brokenThumbnail ? (
+                <div className="absolute m-4 aspect-square rounded-full shadow-lg">
+                  {/* eslint-disable-next-line @next/next/no-img-element */}
+                  <img
+                    className={`h-full w-full rounded-full object-cover object-top ${
+                      playerStatus === PlayerState.Playing ? 'animate-spin-slow' : ''
+                    }`}
+                    src={thumbnail}
+                    alt={file.name}
+                    onError={() => setBrokenThumbnail(true)}
+                  />
+                </div>
+              ) : (
+                <FontAwesomeIcon
+                  className={`z-10 h-5 w-5 ${playerStatus === PlayerState.Playing ? 'animate-spin' : ''}`}
+                  icon={faMusic}
+                  size="2x"
+                />
+              )}
+            </div>
           </div>
 
-          <div className="flex w-full flex-col justify-between">
+          <div className="mi-audio-main">
             <div>
               <div className="mb-2 font-medium">{file.name}</div>
               <div className="mb-4 text-sm text-gray-500">
@@ -77,10 +127,13 @@ const AudioPreview: FC<{ file: OdFileObject }> = ({ file }) => {
               </div>
             </div>
 
+            {/* The element is hidden: the controls below are the interface, but playback,
+                buffering and volume stay the element's job. It is never display:none, which
+                some browsers treat as "do not load". */}
             <audio
-              className="h-11 w-full"
+              ref={audioRef}
+              className="mi-audio-element"
               src={`/api/raw/?path=${asPath}${hashedToken ? `&odpt=${hashedToken}` : ''}`}
-              controls
               preload="auto"
               onCanPlay={() => setPlayerStatus(PlayerState.Ready)}
               onEnded={() => setPlayerStatus(PlayerState.Paused)}
@@ -91,8 +144,20 @@ const AudioPreview: FC<{ file: OdFileObject }> = ({ file }) => {
               onWaiting={() => setPlayerStatus(PlayerState.Loading)}
               onError={() => setPlayerStatus(PlayerState.Paused)}
             />
+
+            <AudioControls
+              audioRef={audioRef}
+              playing={playerStatus === PlayerState.Playing}
+              onPlayingChange={playing => setPlayerStatus(playing ? PlayerState.Playing : PlayerState.Paused)}
+              onTimeChange={handleTimeChange}
+              disabled={playerStatus === PlayerState.Loading && !lyricsLoaded}
+            />
           </div>
         </div>
+
+        {hasLyrics && (
+          <LyricPanel lines={lyrics.lines} timed={lyrics.timed} currentTime={currentTime} onSeek={handleSeek} />
+        )}
       </PreviewContainer>
 
       <DownloadBtnContainer>

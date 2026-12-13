@@ -1,0 +1,216 @@
+/**
+ * Lyrics panel and transport controls.
+ *
+ * Both claims here are behavioural rather than structural: the panel must highlight the
+ * line that matches the clock (including after a seek backwards), and the transport must
+ * drive the real media element instead of keeping its own copy of the state. A static
+ * render cannot show either, so react-test-renderer is used to fire events and read back
+ * the props that resulted.
+ *
+ * Run: node tests/lyric-panel.test.mjs
+ */
+import { registerHooks } from 'node:module'
+import { readFileSync } from 'node:fs'
+import { fileURLToPath } from 'node:url'
+import test from 'node:test'
+import assert from 'node:assert/strict'
+
+import './helpers/fontAwesomeLibrary.mjs'
+
+const swc = await import('next/dist/build/swc/index.js')
+const stub = code => ({ url: 'data:text/javascript,' + encodeURIComponent(code), shortCircuit: true })
+
+registerHooks({
+  resolve(id, ctx, next) {
+    if (id.endsWith('.css')) return stub('export default new Proxy({},{get:(_,k)=>String(k)})')
+    if (id.startsWith('.') && !/\.[a-z]+$/i.test(id)) {
+      const p = fileURLToPath(new URL(id, ctx.parentURL))
+      for (const ext of ['.ts', '.tsx', '.js', '.json']) {
+        try { readFileSync(p + ext); id += ext; break } catch {}
+      }
+    }
+    return next(id, ctx)
+  },
+  load(url, ctx, next) {
+    if (url.startsWith('file:') && /\.(tsx|ts)$/.test(url)) {
+      const path = fileURLToPath(url)
+      const out = swc.transformSync(readFileSync(path, 'utf8'), {
+        filename: path,
+        jsc: { parser: { syntax: 'typescript', tsx: path.endsWith('.tsx') }, transform: { react: { runtime: 'automatic' } }, target: 'es2022' },
+        module: { type: 'es6' },
+      })
+      return { format: 'module', source: out.code, shortCircuit: true }
+    }
+    return next(url, ctx)
+  },
+})
+
+const React = (await import('react')).default
+const TestRenderer = (await import('react-test-renderer')).default
+const { act } = TestRenderer
+const LyricPanel = (await import('../src/components/previews/LyricPanel.tsx')).default
+const AudioControls = (await import('../src/components/previews/AudioControls.tsx')).default
+
+const LINES = [
+  { time: 0, text: 'zero' },
+  { time: 5, text: 'five' },
+  { time: 10, text: 'ten' },
+  { time: 15, text: 'fifteen' },
+]
+
+const render = props => {
+  let tree
+  act(() => {
+    tree = TestRenderer.create(React.createElement(LyricPanel, { lines: LINES, timed: true, currentTime: 0, onSeek: () => {}, ...props }))
+  })
+  return tree
+}
+
+const activeTexts = tree =>
+  tree.root
+    .findAllByType('p')
+    .filter(node => String(node.props.className || '').includes('mi-lyric-line--active'))
+    .map(node => node.props.children)
+
+test('exactly one line is active and it follows the clock', () => {
+  assert.deepEqual(activeTexts(render({ currentTime: 0 })), ['zero'])
+  assert.deepEqual(activeTexts(render({ currentTime: 7 })), ['five'])
+  assert.deepEqual(activeTexts(render({ currentTime: 12 })), ['ten'])
+})
+
+test('seek far past the end keeps the last line active', () => {
+  assert.deepEqual(activeTexts(render({ currentTime: 999 })), ['fifteen'])
+})
+
+test('seeking backwards moves the highlight back rather than leaving it forward', () => {
+  // A cursor kept by the previous timeupdate handler would stay on 'ten' here.
+  assert.deepEqual(activeTexts(render({ currentTime: 9 })), ['five'])
+  assert.deepEqual(activeTexts(render({ currentTime: 1 })), ['zero'])
+})
+
+test('a line tolerates a small early tick, so a line is not skipped by rounding', () => {
+  // currentTime can land a fraction before the stamp it belongs to.
+  assert.deepEqual(activeTexts(render({ currentTime: 4.95 })), ['five'])
+})
+
+test('untimed lyrics are shown but not clickable', () => {
+  const tree = render({ timed: false })
+  const lines = tree.root.findAllByType('p')
+  assert.equal(lines.length, LINES.length)
+  assert.equal(activeTexts(tree).length, 0, 'nothing is highlighted without timestamps')
+  assert.ok(lines.every(node => node.props.onClick === undefined), 'no line is a seek target')
+})
+
+test('clicking a timed line seeks to its stamp', () => {
+  const seeks = []
+  const tree = render({ onSeek: time => seeks.push(time) })
+  const line = tree.root.findAllByType('p')[2]
+  act(() => line.props.onClick())
+  assert.deepEqual(seeks, [10])
+})
+
+test('an empty lyric list renders no lines instead of throwing', () => {
+  const tree = render({ lines: [] })
+  assert.equal(tree.root.findAllByType('p').length, 0)
+})
+
+// --- transport -------------------------------------------------------------------------
+
+/** A fake media element: records what the controls do to it. */
+function fakeAudio(initial = {}) {
+  const listeners = new Map()
+  const element = {
+    currentTime: 0,
+    duration: 100,
+    paused: true,
+    muted: false,
+    volume: 1,
+    buffered: { length: 1, end: () => 40 },
+    play() { this.paused = false; return Promise.resolve() },
+    pause() { this.paused = true },
+    addEventListener(type, fn) {
+      if (!listeners.has(type)) listeners.set(type, new Set())
+      listeners.get(type).add(fn)
+    },
+    removeEventListener(type, fn) { listeners.get(type)?.delete(fn) },
+    emit(type) { for (const fn of listeners.get(type) ?? []) fn() },
+    ...initial,
+  }
+  return element
+}
+
+const mountControls = (element, overrides = {}) => {
+  const ref = { current: element }
+  const calls = { playing: [], time: [] }
+  let tree
+  act(() => {
+    tree = TestRenderer.create(
+      React.createElement(AudioControls, {
+        audioRef: ref,
+        playing: false,
+        onPlayingChange: value => calls.playing.push(value),
+        onTimeChange: value => calls.time.push(value),
+        ...overrides,
+      })
+    )
+  })
+  return { tree, calls, ref }
+}
+
+const buttonByLabel = (tree, label) => tree.root.findAllByType('button').find(node => node.props['aria-label'] === label)
+
+test('the play button calls play() on the element, not a local flag', () => {
+  const element = fakeAudio()
+  const { tree } = mountControls(element)
+  act(() => buttonByLabel(tree, 'Play').props.onClick())
+  assert.equal(element.paused, false, 'the real element was started')
+})
+
+test('a playing element offers pause, and pause() stops it', () => {
+  const element = fakeAudio({ paused: false })
+  const { tree } = mountControls(element, { playing: true })
+  act(() => buttonByLabel(tree, 'Pause').props.onClick())
+  assert.equal(element.paused, true)
+})
+
+test('skipping seeks by ten seconds and clamps at the ends', () => {
+  const element = fakeAudio({ currentTime: 3 })
+  const { tree } = mountControls(element)
+  act(() => buttonByLabel(tree, 'Back 10 seconds').props.onClick())
+  assert.equal(element.currentTime, 0, 'never negative')
+
+  element.currentTime = 95
+  act(() => buttonByLabel(tree, 'Forward 10 seconds').props.onClick())
+  assert.equal(element.currentTime, 100, 'never past the duration')
+})
+
+test('the element reports its own duration and buffered range', () => {
+  const element = fakeAudio()
+  const { tree } = mountControls(element)
+  act(() => element.emit('loadedmetadata'))
+  const ranges = tree.root.findAllByType('input').filter(node => node.props.type === 'range')
+  assert.ok(ranges.length >= 1)
+  // The seek range spans the real duration, so a drag maps onto real seconds.
+  assert.equal(ranges[0].props.max, 100)
+})
+
+test('a timeupdate is forwarded so the lyric panel can follow it', () => {
+  const element = fakeAudio()
+  const { calls } = mountControls(element)
+  element.currentTime = 12.5
+  act(() => element.emit('timeupdate'))
+  assert.ok(calls.time.includes(12.5))
+})
+
+test('muting writes through to the element instead of shadowing it', () => {
+  const element = fakeAudio()
+  const { tree } = mountControls(element)
+  act(() => buttonByLabel(tree, 'Mute').props.onClick())
+  assert.equal(element.muted, true)
+})
+
+test('the controls survive an element that is not mounted yet', () => {
+  // audioRef starts null; pressing play before the element exists must not throw.
+  const { tree } = mountControls(null)
+  assert.doesNotThrow(() => act(() => buttonByLabel(tree, 'Play').props.onClick()))
+})

@@ -221,3 +221,194 @@ a.mi-search-result:hover { background: var(--mi-surface-variant); }
   max-height: 70vh;
   margin-inline: auto;
 }
+/*
+ * Audio player.
+ *
+ * Two layouts: the artwork and the transport side by side on wide screens, stacked on
+ * narrow ones, and with lyrics the whole block splits into player + scrolling column.
+ * The .mi-audio--with-lyrics modifier is what switches the second layout, so a song with
+ * no lyrics never reserves space for an empty panel.
+ */
+.mi-audio {
+  display: flex;
+  flex-direction: column;
+  gap: 1rem;
+  min-width: 0;
+}
+.mi-audio-art {
+  width: 100%;
+  max-width: 12rem;
+  margin-inline: auto;
+}
+.mi-audio-main {
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 1rem;
+  min-width: 0;
+}
+/* Hidden from the eye but still loaded and still the source of truth for playback. */
+.mi-audio-element {
+  display: block;
+  width: 100%;
+  height: 0;
+  opacity: 0;
+  pointer-events: none;
+}
+
+.mi-player {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: .75rem 1rem;
+  min-width: 0;
+}
+.mi-player-buttons {
+  display: flex;
+  align-items: center;
+  gap: .35rem;
+}
+.mi-player-play,
+.mi-player-skip {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border: 0;
+  color: var(--mi-text);
+  background: var(--mi-surface-variant);
+  cursor: pointer;
+}
+.mi-player-play {
+  width: 2.85rem;
+  height: 2.85rem;
+  border-radius: 50%;
+  color: var(--mi-on-primary);
+  background: var(--mi-primary);
+  font-size: 1rem;
+}
+.mi-player-skip {
+  width: 2.25rem;
+  height: 2.25rem;
+  border-radius: 50%;
+  color: var(--mi-muted);
+  font-size: .9rem;
+}
+.mi-player-play:hover,
+.mi-player-skip:hover { filter: brightness(.94); }
+.mi-player-play:disabled,
+.mi-player-skip:disabled { opacity: .45; cursor: not-allowed; }
+
+.mi-player-timeline {
+  display: flex;
+  flex: 1 1 12rem;
+  align-items: center;
+  gap: .6rem;
+  min-width: 0;
+}
+.mi-player-time {
+  flex: none;
+  font-variant-numeric: tabular-nums;
+  font-size: .78rem;
+  color: var(--mi-muted);
+}
+/* The visual track; the real <input type=range> is overlaid transparently so dragging,
+   keyboard stepping and screen-reader semantics all come from the native control. */
+.mi-player-track {
+  position: relative;
+  flex: 1 1 auto;
+  height: .4rem;
+  min-width: 4rem;
+  border-radius: 999px;
+  background: var(--mi-surface-variant);
+  overflow: hidden;
+}
+.mi-player-buffer,
+.mi-player-fill {
+  position: absolute;
+  inset-block: 0;
+  inset-inline-start: 0;
+  border-radius: inherit;
+  pointer-events: none;
+}
+.mi-player-buffer { background: var(--mi-border); }
+.mi-player-fill { background: var(--mi-primary); }
+.mi-player-range {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  margin: 0;
+  opacity: 0;
+  cursor: pointer;
+}
+.mi-player-range:disabled { cursor: default; }
+.mi-player-volume {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: .4rem;
+}
+.mi-player-range--volume {
+  position: static;
+  width: 4.5rem;
+  height: 1rem;
+  opacity: 1;
+  accent-color: var(--mi-primary);
+}
+
+/*
+ * Lyrics column. Fixed height on purpose: the list scrolls inside the panel, so a song
+ * with 500 lines never pushes the download buttons off the page.
+ */
+.mi-lyrics {
+  display: flex;
+  min-width: 0;
+  margin-top: 1rem;
+  border: 1px solid var(--mi-border);
+  border-radius: 1rem;
+  background: var(--mi-surface-variant);
+  overflow: hidden;
+}
+.mi-lyrics-scroll {
+  width: 100%;
+  max-height: 17rem;
+  padding: .75rem 1rem;
+  overflow-y: auto;
+  scroll-behavior: smooth;
+  /* The panel is a focus target for keyboard scrolling; its own focus ring is enough. */
+  outline: none;
+}
+.mi-lyrics-scroll:focus-visible { outline: 2px solid var(--mi-primary); outline-offset: -2px; }
+.mi-lyric-line {
+  margin: 0;
+  padding: .3rem .35rem;
+  border-radius: .5rem;
+  color: var(--mi-muted);
+  font-size: .92rem;
+  line-height: 1.5;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  transition: color 140ms ease, background-color 140ms ease, font-weight 140ms ease;
+}
+.mi-lyric-line--seekable { cursor: pointer; }
+.mi-lyric-line--seekable:hover { background: var(--mi-tint); color: var(--mi-text); }
+.mi-lyric-line--active {
+  color: var(--mi-primary);
+  background: var(--mi-tint);
+  font-weight: 700;
+}
+
+@media (min-width: 768px) {
+  .mi-audio {
+    flex-direction: row;
+    align-items: flex-start;
+    gap: 1.25rem;
+  }
+  .mi-audio-art {
+    flex: none;
+    width: 12rem;
+    margin-inline: 0;
+  }
+  .mi-audio-main { flex: 1 1 auto; }
+}
+

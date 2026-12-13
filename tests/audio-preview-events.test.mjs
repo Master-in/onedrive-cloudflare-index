@@ -115,12 +115,14 @@ const fire = (tree, event) => {
 const spinners = tree => tree.root.findAllByType('span').filter(n => n.props['data-loading-icon'] !== undefined)
 const spinning = tree => String(thumbnail(tree).props.className || '').includes('animate-spin-slow')
 
-test('the element carries the raw source and native controls', () => {
+test('the element carries the raw source and keeps native playback semantics', () => {
   const tree = show()
   const el = audio(tree)
 
   assert.equal(el.props.src, '/api/raw/?path=/dir/song.mp3')
-  assert.equal(el.props.controls, true)
+  // The transport is ours now. The element must NOT also draw the browser's own control
+  // strip, or the page would show two sets of controls.
+  assert.equal(el.props.controls, undefined)
   assert.equal(el.props.preload, 'auto')
 
   // The still frame starts empty: the loading overlay is shown until the element can play.
@@ -212,16 +214,16 @@ test('the download controls sit under the player', () => {
   assert.equal(tree.root.findAllByProps({ 'data-download-group': '' }).length, 1)
 })
 
-test('volume stays on the element instead of being mirrored into React state', () => {
+test('volume stays on the element instead of being mirrored into React props', () => {
   const tree = show()
   const el = audio(tree)
 
   // The wrapper component owned a volume prop and a volume-changed callback. The native element
-  // keeps its own volume, so nothing here may re-declare or shadow it.
+  // keeps its own volume, so nothing here may re-declare or shadow it as props. The custom
+  // transport reads element.volume and writes element.volume; it never becomes the authority.
   assert.equal(el.props.volume, undefined)
   assert.equal(el.props.onVolumeChange, undefined)
 
   const source = readFileSync(new URL('../src/components/previews/AudioPreview.tsx', import.meta.url), 'utf8')
   assert.doesNotMatch(source, /react-audio-player|ReactAudioPlayer|playerVolume/)
-  assert.doesNotMatch(source, /useEffect|useRef/)
 })
