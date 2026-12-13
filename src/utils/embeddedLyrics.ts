@@ -278,17 +278,23 @@ function parseMp4(bytes: Uint8Array): ParsedLyrics {
       } else if (size === 0) {
         size = box.end - pos
       }
-      if (size < header || pos + size > box.end) break
+      if (size < header) break
 
+      // A container whose declared size runs past the bytes we hold is a truncated read,
+      // not a corrupt file: the caller only ever fetches the first part of the song. Its
+      // children that did arrive are still worth walking, because moov can easily be a few
+      // kilobytes longer than the slice while the ©lyr atom inside it is complete. Leaf
+      // atoms that are truncated are skipped: their payload would be partial.
+      const clipped = pos + size > box.end
       const bodyStart = pos + header
-      const bodyEnd = pos + size
+      const bodyEnd = clipped ? box.end : pos + size
 
       if (type === '\u00a9lyr') {
         // The payload is one data atom: size(4) + 'data'(4) + type(4) + locale(4), then
         // the text. The type field flags the encoding: 1 is UTF-8, 2 is UTF-16. Skipping
         // only 8 bytes leaves the 4-byte type field in the text, which an earlier version
         // of this parser did.
-        if (bodyStart + 16 <= bodyEnd) {
+        if (!clipped && bodyStart + 16 <= bodyEnd) {
           const dataSize = be32(bytes, bodyStart)
           const dataType = (bytes[bodyStart + 8] << 16) | (bytes[bodyStart + 9] << 8) | bytes[bodyStart + 10]
           const textStart = bodyStart + 16

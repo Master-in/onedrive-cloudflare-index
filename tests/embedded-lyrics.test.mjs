@@ -180,6 +180,28 @@ test('a ©lyr atom is read, with the data atom header skipped exactly', () => {
   assert.doesNotMatch(parsed.lines[0].text, /\u0000|\u0001/)
 })
 
+test('a container that runs past the bytes we hold is still walked', () => {
+  // The real failure this reproduces: /api/lyrics reads only the first 2 MB, and on the
+  // drive's M4A moov declares 2,115,834 bytes while the ©lyr atom inside it ends at
+  // 1,971,704. Treating the overrun as corruption skipped the whole moov subtree and the
+  // song showed no lyrics even though every byte of them had arrived.
+  //
+  // The padding after ©lyr matters: it stands in for whatever else lives in moov after the
+  // lyrics, so clipping the tail cuts the container and not the lyric itself.
+  const padded = concat(m4a('[00:05.00]still here'), atom('free', new Uint8Array(32)))
+  const parsed = readEmbeddedLyrics(padded.subarray(0, padded.length - 2))
+  assert.equal(parsed.timed, true)
+  assert.deepEqual(parsed.lines.map(l => l.text), ['still here'])
+})
+
+test('a truncated ©lyr payload is refused rather than half-read', () => {
+  // Same clip, but far enough in to cut the lyric text itself: a partial payload must not
+  // become a partial line.
+  const full = m4a('[00:05.00]a line long enough to be cut')
+  const parsed = readEmbeddedLyrics(full.subarray(0, full.length - 10))
+  assert.deepEqual(parsed, { timed: false, lines: [] })
+})
+
 test('an MP4 without ©lyr reports none', () => {
   const ftyp = atom('ftyp', concat(utf8('M4A '), be32(512)))
   const moov = atom('moov', atom('udta', atom('meta', concat(be32(0), atom('ilst', atom('©nam', atom('data', concat(be32(1), be32(0), utf8('x')))))))))
