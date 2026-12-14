@@ -152,6 +152,60 @@ test('an empty lyric list renders no lines instead of throwing', () => {
   assert.equal(tree.root.findAllByType('p').length, 0)
 })
 
+// --- scroll targeting ------------------------------------------------------------------
+// centreTarget is exported so this can be tested without a layout engine: the numbers below
+// are the ones the browser reported for the real component.
+
+const { centreTarget } = await import('../src/components/previews/LyricPanel.tsx')
+
+// A scroll box 600px down the page, 272px tall, holding 2040px of lines.
+const makeList = (scrollTop, scrollHeight = 2040, clientHeight = 272, top = 600) => ({
+  scrollTop,
+  scrollHeight,
+  clientHeight,
+  getBoundingClientRect: () => ({ top, bottom: top + clientHeight, height: clientHeight, left: 0, right: 0, width: 0, x: 0, y: top }),
+})
+// A line whose visual top is `offsetInPage` pixels down the document.
+const makeLine = (offsetInPage, height = 34) => ({
+  getBoundingClientRect: () => ({ top: offsetInPage, bottom: offsetInPage + height, height, left: 0, right: 0, width: 0, x: 0, y: offsetInPage }),
+})
+
+test('a line is centred in the scroll box, not in the document', () => {
+  // The line sits 100px below the box's top edge, inside the list.
+  const list = makeList(0, 2040, 272, 600)
+  const line = makeLine(700, 34)
+  // 100 (into the content) - 136 (half a box) + 17 (half a line) = -19, clamped to 0.
+  assert.equal(centreTarget(list, line), 0)
+
+  // Further down: 500px into the content -> 500 - 136 + 17 = 381.
+  assert.equal(centreTarget(makeList(0, 2040, 272, 600), makeLine(1100, 34)), 381)
+})
+
+test('the document position of the panel does not leak into the target', () => {
+  // Same line and same box size, panel 600px down the page vs 60px down. The old
+  // offsetTop-based formula produced targets that differed by exactly this page offset,
+  // which is what threw the list to the bottom.
+  const near = centreTarget(makeList(0, 2040, 272, 60), makeLine(160, 34))
+  const far = centreTarget(makeList(0, 2040, 272, 600), makeLine(700, 34))
+  assert.equal(near, far, 'where the panel sits on the page must not change the target')
+})
+
+test('an existing scroll offset is taken into account', () => {
+  // Scrolled to 300 already: a line 100px below the box top must produce 300 + 100 - 136 + 17.
+  const target = centreTarget(makeList(300, 2040, 272, 600), makeLine(700, 34))
+  assert.equal(target, 281)
+})
+
+test('the target never exceeds what the list can scroll', () => {
+  // Last line: the formula asks for more than scrollHeight - clientHeight.
+  const target = centreTarget(makeList(0, 2040, 272, 600), makeLine(600 + 2000, 34))
+  assert.equal(target, 2040 - 272)
+})
+
+test('the target never goes negative before the first line', () => {
+  assert.equal(centreTarget(makeList(0, 2040, 272, 600), makeLine(600, 34)), 0)
+})
+
 // --- transport -------------------------------------------------------------------------
 
 /** A fake media element: records what the controls do to it. */

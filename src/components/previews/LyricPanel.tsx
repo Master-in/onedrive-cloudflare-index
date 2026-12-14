@@ -20,6 +20,27 @@ import type { LyricLine } from '../../utils/embeddedLyrics'
 
 const AUTOSCROLL_RESUME_MS = 4000
 
+/**
+ * The scrollTop that puts `line` in the middle of `list`, clamped to what the list can
+ * actually scroll.
+ *
+ * Measured with getBoundingClientRect on both boxes rather than with line.offsetTop.
+ * offsetTop is relative to the nearest *positioned* ancestor, and the scroll box is not
+ * positioned, so it reported the line's distance from the document top: the list then
+ * scrolled past the target by however far down the page the panel happened to sit. That
+ * is why a line played near the start could throw the list to its very bottom.
+ */
+export function centreTarget(
+  list: Pick<HTMLElement, 'getBoundingClientRect' | 'scrollTop' | 'scrollHeight' | 'clientHeight'>,
+  line: Pick<HTMLElement, 'getBoundingClientRect'>
+): number {
+  const box = list.getBoundingClientRect()
+  const rect = line.getBoundingClientRect()
+  const centre = rect.top - box.top + list.scrollTop - list.clientHeight / 2 + rect.height / 2
+  const furthest = Math.max(0, list.scrollHeight - list.clientHeight)
+  return Math.min(Math.max(0, centre), furthest)
+}
+
 export const LyricPanel: FC<{
   lines: LyricLine[]
   timed: boolean
@@ -52,10 +73,9 @@ export const LyricPanel: FC<{
     if (!list || !line) return
     if (Date.now() < manualUntil.current) return
 
-    // Centre the line in the list without scrolling the page around it: scrollTop is set
-    // on the list itself, never scrollIntoView, which would also move the document.
-    const target = line.offsetTop - list.clientHeight / 2 + line.clientHeight / 2
-    list.scrollTo({ top: Math.max(0, target), behavior: 'smooth' })
+    // Centre the line in the list without scrolling the page around it: scrollTop is set on
+    // the list itself, never scrollIntoView, which would also move the document.
+    list.scrollTo({ top: centreTarget(list, line), behavior: 'smooth' })
   }, [active])
 
   const holdAutoscroll = () => {
