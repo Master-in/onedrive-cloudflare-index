@@ -11,4 +11,14 @@ module.exports = {
 
   // Public responses only: fresh for 60 seconds on the CDN, stale for a further 60 while revalidating.
   cacheControlHeader: 'max-age=0, s-maxage=60, stale-while-revalidate=60',
+
+  // Directory listings change when a file is added or renamed, which is rare compared with how
+  // often they are read. Five minutes of edge freshness removes almost every Graph round trip
+  // while keeping a new upload visible well within a coffee break.
+  listingCacheControlHeader: 'max-age=0, s-maxage=300, stale-while-revalidate=600',
+
+  // A file's embedded lyrics are part of the file: they change only when the file itself is
+  // replaced, which changes its modified time and therefore its path entry. A day of edge
+  // freshness removes the 2 MB ranged read that this route otherwise pays on every visit.
+  lyricsCacheControlHeader: 'max-age=0, s-maxage=86400, stale-while-revalidate=604800',
 }

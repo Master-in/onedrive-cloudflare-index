@@ -16,6 +16,8 @@ const config = {
   driveApi: 'https://graph.invalid/v1.0/me/drive',
   authApi: 'https://login.invalid/token',
   cacheControlHeader: 's-maxage=60',
+  listingCacheControlHeader: 's-maxage=300',
+  lyricsCacheControlHeader: 's-maxage=86400',
   clientId: 'fixture',
   redirectUri: 'http://localhost',
   scope: 'User.Read Files.Read offline_access',
@@ -39,7 +41,7 @@ const stubs = {
 }
 registerHooks({ resolve(id, ctx, next) {
   let code = stubs[id]
-  if (id.endsWith('/api.config')) code = 'export default globalThis.graphFixtures.config; export const {driveApi, cacheControlHeader}=globalThis.graphFixtures.config'
+  if (id.endsWith('/api.config')) code = 'export default globalThis.graphFixtures.config; export const {driveApi, cacheControlHeader, listingCacheControlHeader, lyricsCacheControlHeader}=globalThis.graphFixtures.config'
   if (id.endsWith('/site.config')) code = 'export default globalThis.graphFixtures.site'
   if (code) return { url: 'data:text/javascript,' + encodeURIComponent(code), shortCircuit: true }
   if (id === '.') id = './index.ts'
@@ -301,7 +303,7 @@ test('the retired /api?raw=true query is no longer a download link', async () =>
   assert.equal(res.code, 200, 'file metadata is returned instead of a redirect')
   assert.equal(res.location, undefined, 'nothing may be redirected to the metadata URL')
   assert.equal(res.body.file.id, 'f')
-  assert.equal(res.headers['cache-control'], config.cacheControlHeader)
+  assert.equal(res.headers['cache-control'], config.listingCacheControlHeader)
   assert.equal(calls.length, 1)
   assert.equal(fetchCalls.length, 0)
 })

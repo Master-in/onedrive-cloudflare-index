@@ -9,7 +9,7 @@ import './helpers/typescriptLoader.mjs'
 // HTML error page (statusCode 500) instead of JSON. Every data route must now answer JSON.
 const http = {}, counters = {}, db = new Map()
 const config = { driveApi: 'https://graph.invalid/v1.0/me/drive', authApi: 'https://login.invalid/common/oauth2/v2.0/token',
-  cacheControlHeader: 's-maxage=60', clientId: 'fixture', redirectUri: 'http://localhost', scope: 'User.Read Files.Read offline_access' }
+  cacheControlHeader: 's-maxage=60', listingCacheControlHeader: 's-maxage=300', lyricsCacheControlHeader: 's-maxage=86400', clientId: 'fixture', redirectUri: 'http://localhost', scope: 'User.Read Files.Read offline_access' }
 const site = { baseDirectory: '/Shared root', maxItems: 100, kvPrefix: 'test:', protectedRoutes: [], userPrincipalName: 'owner@example.invalid' }
 
 class FakeRedis {
@@ -33,7 +33,7 @@ registerHooks({
     if (id === 'axios') return { url: 'data:text/javascript,export default globalThis.graphFixtures.http', shortCircuit: true }
     if (id === 'cors') return { url: 'data:text/javascript,export default () => (_req,_res,next) => next()', shortCircuit: true }
     if (id === 'crypto-js/sha256') return { url: 'data:text/javascript,export default x => x', shortCircuit: true }
-    if (id.endsWith('/api.config')) return { url: 'data:text/javascript,' + encodeURIComponent('export default globalThis.graphFixtures.config; export const {driveApi, cacheControlHeader}=globalThis.graphFixtures.config'), shortCircuit: true }
+    if (id.endsWith('/api.config')) return { url: 'data:text/javascript,' + encodeURIComponent('export default globalThis.graphFixtures.config; export const {driveApi, cacheControlHeader, listingCacheControlHeader, lyricsCacheControlHeader}=globalThis.graphFixtures.config'), shortCircuit: true }
     if (id.endsWith('/site.config')) return { url: 'data:text/javascript,' + encodeURIComponent('export default globalThis.graphFixtures.site'), shortCircuit: true }
     if (id === '.') id = './index.ts'
     else if (id.startsWith('.') && !id.endsWith('.ts')) id += '.ts'
@@ -125,7 +125,8 @@ test('a healthy directory request is unchanged: one Graph call, public cache, no
   assert.equal(res.code, 200)
   assert.deepEqual(res.body, { folder: listing })
   assert.equal(res.body.code, undefined, 'success must not carry an error code')
-  assert.equal(res.headers['cache-control'], config.cacheControlHeader)
+  // Listings get their own, longer freshness window; see config/api.config.js.
+  assert.equal(res.headers['cache-control'], config.listingCacheControlHeader)
   assert.equal(calls.length, 1)
 })
 

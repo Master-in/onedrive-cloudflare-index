@@ -7,7 +7,7 @@ import './helpers/typescriptLoader.mjs'
 // Node 22.15+/24: run the application's TS handlers against in-process doubles; no sockets or Redis.
 const http = {}, counters = {}, db = new Map()
 const config = { driveApi: 'https://graph.invalid/v1.0/me/drive', authApi: 'https://login.invalid/token',
-  cacheControlHeader: 's-maxage=60', clientId: 'fixture', redirectUri: 'http://localhost', scope: 'User.Read Files.Read offline_access' }
+  cacheControlHeader: 's-maxage=60', listingCacheControlHeader: 's-maxage=300', lyricsCacheControlHeader: 's-maxage=86400', clientId: 'fixture', redirectUri: 'http://localhost', scope: 'User.Read Files.Read offline_access' }
 const site = { baseDirectory: '/Shared root', maxItems: 100, kvPrefix: 'test:', protectedRoutes: ['/private'], userPrincipalName: 'owner@example.invalid' }
 class FakeRedis {
   async mget(...keys) { counters.reads++; return keys.map(k => db.get(k) ?? null) }
@@ -23,7 +23,7 @@ const modules = {
 }
 registerHooks({ resolve(id, ctx, next) {
   let code = modules[id]
-  if (id.endsWith('/api.config')) code = 'export default globalThis.graphFixtures.config; export const {driveApi, cacheControlHeader}=globalThis.graphFixtures.config'
+  if (id.endsWith('/api.config')) code = 'export default globalThis.graphFixtures.config; export const {driveApi, cacheControlHeader, listingCacheControlHeader, lyricsCacheControlHeader}=globalThis.graphFixtures.config'
   if (id.endsWith('/site.config')) code = 'export default globalThis.graphFixtures.site'
   if (code) return { url: 'data:text/javascript,' + encodeURIComponent(code), shortCircuit: true }
   if (id === '.') id = './index.ts'
@@ -56,7 +56,7 @@ beforeEach(() => {
 test('root listing uses one Redis command and one Graph call, path segments retain their separators', async () => {
   replies.push({value:[]}); const r = await call(index)
   assert.deepEqual(r.body, {folder:{value:[]}}); assert.equal(counters.reads,1); assert.equal(calls.length,1)
-  assert.match(calls[0][1], /root:\/Shared%20root:\/children$/); assert.equal(r.headers['cache-control'], config.cacheControlHeader)
+  assert.match(calls[0][1], /root:\/Shared%20root:\/children$/); assert.equal(r.headers['cache-control'], config.listingCacheControlHeader)
   assert.equal(index.encodePath('/one/#x'), ':/Shared%20root/one/%23x')
 })
 test('Personal Vault never reaches a listing and cannot be deep-linked as a file', async () => {

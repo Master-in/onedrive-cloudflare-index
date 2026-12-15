@@ -32,6 +32,8 @@ const config = {
   driveApi: 'https://graph.invalid/v1.0/me/drive',
   authApi: 'https://login.invalid/common/oauth2/v2.0/token',
   cacheControlHeader: 'max-age=0, s-maxage=60',
+  listingCacheControlHeader: 'max-age=0, s-maxage=300',
+  lyricsCacheControlHeader: 'max-age=0, s-maxage=86400',
   clientId: 'fixture',
   redirectUri: 'http://localhost',
   scope: 'User.Read Files.Read offline_access',
@@ -76,7 +78,7 @@ registerHooks({
   resolve(id, ctx, next) {
     if (STUBS[id]) return stub(STUBS[id])
     if (id.endsWith('/site.config')) return stub('export default globalThis.__siteConfig')
-    if (id.endsWith('/api.config')) return stub('export default globalThis.__apiConfig; export const {driveApi, cacheControlHeader}=globalThis.__apiConfig')
+    if (id.endsWith('/api.config')) return stub('export default globalThis.__apiConfig; export const {driveApi, cacheControlHeader, listingCacheControlHeader, lyricsCacheControlHeader}=globalThis.__apiConfig')
     if (id.endsWith('.css')) return stub('export default new Proxy({},{get:(_,k)=>String(k)})')
     if (id === '.') return next('./index.ts', ctx)
     if (id.startsWith('.') && !/\.[a-z]+$/i.test(id)) {
@@ -270,7 +272,8 @@ test('a healthy directory is unchanged end to end', async () => {
   assert.equal(res.body.code, undefined, 'a success must not carry an error code')
   assert.equal(res.body.folder.value[0].name, 'notes.txt')
   assert.equal(res.body.next, encodeURIComponent('abc'), 'the client only ever sees a query-safe token')
-  assert.equal(res.headers['cache-control'], config.cacheControlHeader)
+  // The listing route carries its own, longer freshness window.
+  assert.equal(res.headers['cache-control'], config.listingCacheControlHeader)
 
   const { data, error } = await throughFetcher(res)
   assert.equal(error, null)

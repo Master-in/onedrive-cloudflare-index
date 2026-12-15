@@ -206,7 +206,9 @@ async function handleRequest(req: NextApiRequest, res: NextApiResponse) {
     res.status(code).json({ error: message })
     return
   }
-  const cachePolicy = message === '' ? apiConfig.cacheControlHeader : 'private, no-store'
+  // Directory listings are the hottest route and change rarely, so they get the longer
+  // freshness window. A protected route is never cached either way.
+  const cachePolicy = message === '' ? apiConfig.listingCacheControlHeader : 'private, no-store'
 
   const requestPath = encodePath(cleanPath)
   // Handle response from OneDrive API

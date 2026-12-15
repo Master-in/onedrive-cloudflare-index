@@ -3,7 +3,7 @@ import { posix as pathPosix } from 'path'
 import type { NextApiRequest, NextApiResponse } from 'next'
 import axios from 'axios'
 
-import { driveApi } from '../../../config/api.config'
+import apiConfig, { driveApi } from '../../../config/api.config'
 import { guardRoute, sendFailure } from '../../utils/apiErrors'
 import { encodePath, getAccessToken, checkAuthRoute } from '.'
 import { resolveDownloadUrl } from '../../utils/graphDownload'
@@ -30,6 +30,8 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
 }
 
 async function handleRequest(req: NextApiRequest, res: NextApiResponse) {
+  // Set after the protected-route check below, where it is known whether the request may
+  // be cached at all; until then the response must not be stored anywhere.
   res.setHeader('Cache-Control', 'private, no-store')
   const accessToken = await getAccessToken()
   if (!accessToken) return sendFailure(res, 'authorization-required')
@@ -43,6 +45,10 @@ async function handleRequest(req: NextApiRequest, res: NextApiResponse) {
 
   const { code, message } = await checkAuthRoute(cleanPath, accessToken, odTokenHeader)
   if (code !== 200) return sendFailure(res, code === 401 ? 'password-required' : 'authorization-required', code)
+
+  // Lyrics belong to the file and change only when the file is replaced, so a public song can
+  // be cached for a day on the edge. A protected route keeps the no-store set above.
+  if (message === '') res.setHeader('Cache-Control', apiConfig.lyricsCacheControlHeader)
 
   const requestUrl = `${driveApi}/root${encodePath(cleanPath)}`
   const { data } = await axios.get(requestUrl, {
