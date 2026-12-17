@@ -158,5 +158,6 @@
     "Whoops, looks like we got a problem: {{error}}.": "Waduh, sepertinya kita mendapatkan masalah : {{error}}.",
     "Try again": "Coba lagi",
     "We couldn't find this folder.": "Kami tidak dapat menemukan folder ini.",
-    "The server couldn't load this folder.": "Server tidak dapat memuat folder ini."
+    "The server couldn't load this folder.": "Server tidak dapat memuat folder ini.",
+  "This audio cannot be played in the browser. Its format is not supported - download it to listen.": "Audio ini tidak dapat diputar di browser. Formatnya tidak didukung - unduh untuk mendengarkannya."
   }

@@ -183,6 +183,33 @@ test('a failed load settles instead of loading forever', () => {
   assert.equal(spinning(tree), false)
 })
 
+test('a codec the browser cannot decode shows the notice instead of dead controls', () => {
+  // ALAC in an .m4a is the real case: a valid MP4 that Chromium and Firefox refuse with
+  // MEDIA_ERR_SRC_NOT_SUPPORTED (4). Before this, the element went to Paused and the page
+  // showed a transport that did nothing.
+  const tree = show()
+  act(() => audio(tree).props.onError({ currentTarget: { error: { code: 4 } } }))
+
+  assert.equal(tree.root.findAllByProps({ 'data-download-group': '' }).length, 1, 'download stays available')
+  const notice = tree.root.findAllByType('p').find(n => String(n.props.className || '').split(/\s+/).includes('mi-audio-unplayable'))
+  assert.ok(notice, 'a notice replaces the controls')
+  assert.equal(notice.props.role, 'alert', 'it is announced')
+  // The transport is gone; nothing invites a click that cannot work.
+  assert.equal(tree.root.findAllByType('button').filter(n => String(n.props['aria-label'] || '') === 'Play').length, 0)
+})
+
+test('a transient media error still settles into the paused state, not the notice', () => {
+  const tree = show()
+  fire(tree, 'onPlay')
+  act(() => audio(tree).props.onError({ currentTarget: { error: { code: 2 } } }))
+  assert.match(String(overlay(tree).props.className), /bg-transparent opacity-0/)
+  assert.equal(
+    tree.root.findAllByType('p').filter(n => String(n.props.className || '').split(/\s+/).includes('mi-audio-unplayable')).length,
+    0,
+    'a decode error that is not "source not supported" keeps the controls'
+  )
+})
+
 test('a protected route carries the stored token on both requests', () => {
   const tree = show('/private/song.mp3', 'hunter2')
 

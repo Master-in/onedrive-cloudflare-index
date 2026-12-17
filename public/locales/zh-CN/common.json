@@ -154,5 +154,6 @@
   "Whoops, looks like we got a problem: {{error}}.": "Whoops，看来我们遇到了一个问题：{{error}}",
   "Try again": "重试",
   "We couldn't find this folder.": "找不到这个文件夹。",
-  "The server couldn't load this folder.": "服务器无法加载这个文件夹。"
+  "The server couldn't load this folder.": "服务器无法加载这个文件夹。",
+  "This audio cannot be played in the browser. Its format is not supported - download it to listen.": "这段音频无法在浏览器中播放。它的格式不受支持——请下载后收听。"
 }

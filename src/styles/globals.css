@@ -342,6 +342,18 @@ a.mi-search-result:hover { background: var(--mi-surface-variant); }
   cursor: pointer;
 }
 .mi-player-range:disabled { cursor: default; }
+/* Shown instead of the transport when the browser cannot decode the file at all. */
+.mi-audio-unplayable {
+  margin: 0;
+  padding: .7rem .85rem;
+  border: 1px solid var(--mi-border);
+  border-radius: .75rem;
+  background: var(--mi-surface-variant);
+  color: var(--mi-muted);
+  font-size: .85rem;
+  line-height: 1.5;
+}
+
 .mi-player-volume {
   display: flex;
   flex: none;

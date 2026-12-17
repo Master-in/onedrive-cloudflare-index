@@ -159,5 +159,6 @@
   "Whoops, looks like we got a problem: {{error}}.": "Ups, sieht aus als hätten wir ein Problem: {{error}}.",
   "Try again": "Erneut versuchen",
   "We couldn't find this folder.": "Dieser Ordner wurde nicht gefunden.",
-  "The server couldn't load this folder.": "Der Server konnte diesen Ordner nicht laden."
+  "The server couldn't load this folder.": "Der Server konnte diesen Ordner nicht laden.",
+  "This audio cannot be played in the browser. Its format is not supported - download it to listen.": "Dieses Audio kann im Browser nicht abgespielt werden. Das Format wird nicht unterstützt - bitte herunterladen."
 }

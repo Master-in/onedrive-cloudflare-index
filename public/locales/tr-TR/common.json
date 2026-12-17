@@ -159,5 +159,6 @@
   "Whoops, looks like we got a problem: {{error}}.": "Hata! Bir sorunumuz var gibi görünüyor: {{error}}.",
   "Try again": "Tekrar dene",
   "We couldn't find this folder.": "Bu klasörü bulamadık.",
-  "The server couldn't load this folder.": "Sunucu bu klasörü yükleyemedi."
+  "The server couldn't load this folder.": "Sunucu bu klasörü yükleyemedi.",
+  "This audio cannot be played in the browser. Its format is not supported - download it to listen.": "Bu ses tarayıcıda oynatılamıyor. Biçimi desteklenmiyor - dinlemek için indirin."
 }

@@ -20,6 +20,8 @@ enum PlayerState {
   Ready,
   Playing,
   Paused,
+  /** The browser refused the file: an unsupported codec, or a source it cannot decode. */
+  Unplayable,
 }
 
 const AudioPreview: FC<{ file: OdFileObject }> = ({ file }) => {
@@ -87,6 +89,9 @@ const AudioPreview: FC<{ file: OdFileObject }> = ({ file }) => {
         <div className={`mi-audio${hasLyrics ? 'mi-audio--with-lyrics' : ''}`}>
           <div className="mi-audio-art">
             <div className="relative flex aspect-square w-full items-center justify-center rounded bg-gray-100 transition-all duration-75 dark:bg-gray-700">
+              {/* Loading is the only state that shows the spinner; paused, playing and unplayable
+                  all leave the artwork clear, so a file the browser cannot decode reads as
+                  "this track, which I cannot play" rather than "still loading". */}
               <div
                 className={`absolute z-20 flex h-full w-full items-center justify-center transition-all duration-300 ${
                   playerStatus === PlayerState.Loading
@@ -142,16 +147,33 @@ const AudioPreview: FC<{ file: OdFileObject }> = ({ file }) => {
               onPlaying={() => setPlayerStatus(PlayerState.Playing)}
               onSeeking={() => setPlayerStatus(PlayerState.Loading)}
               onWaiting={() => setPlayerStatus(PlayerState.Loading)}
-              onError={() => setPlayerStatus(PlayerState.Paused)}
+              onError={event => {
+                // MEDIA_ERR_SRC_NOT_SUPPORTED (code 4) means the browser cannot decode the
+                // file at all - an ALAC .m4a, for example, which Chromium and Firefox do not
+                // support even though the container is a valid MP4. Any other error is a
+                // transient source problem, which the pause state already covers. The event
+                // may be absent when this handler is called directly, so read defensively.
+                const code = event?.currentTarget?.error?.code
+                setPlayerStatus(code === 4 ? PlayerState.Unplayable : PlayerState.Paused)
+              }}
             />
 
-            <AudioControls
-              audioRef={audioRef}
-              playing={playerStatus === PlayerState.Playing}
-              onPlayingChange={playing => setPlayerStatus(playing ? PlayerState.Playing : PlayerState.Paused)}
-              onTimeChange={handleTimeChange}
-              disabled={playerStatus === PlayerState.Loading && !lyricsLoaded}
-            />
+            {playerStatus === PlayerState.Unplayable ? (
+              // Say so instead of leaving dead controls: this file's codec is outside what
+              // the browser decodes (ALAC is the common case), so no amount of waiting,
+              // seeking or pressing play will start it.
+              <p className="mi-audio-unplayable" role="alert">
+                {t('This audio cannot be played in the browser. Its format is not supported - download it to listen.')}
+              </p>
+            ) : (
+              <AudioControls
+                audioRef={audioRef}
+                playing={playerStatus === PlayerState.Playing}
+                onPlayingChange={playing => setPlayerStatus(playing ? PlayerState.Playing : PlayerState.Paused)}
+                onTimeChange={handleTimeChange}
+                disabled={playerStatus === PlayerState.Loading && !lyricsLoaded}
+              />
+            )}
           </div>
         </div>
 

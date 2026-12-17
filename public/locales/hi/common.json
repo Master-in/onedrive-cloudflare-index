@@ -165,5 +165,6 @@
   "Whoops, looks like we got a problem: {{error}}.": "ओह, ऐसा लगता है कि हमें कोई समस्या हो गई है：{{error}}",
   "Try again": "फिर से प्रयास करें",
   "We couldn't find this folder.": "हमें यह फ़ोल्डर नहीं मिला।",
-  "The server couldn't load this folder.": "सर्वर यह फ़ोल्डर लोड नहीं कर सका।"
+  "The server couldn't load this folder.": "सर्वर यह फ़ोल्डर लोड नहीं कर सका।",
+  "This audio cannot be played in the browser. Its format is not supported - download it to listen.": "यह ऑडियो ब्राउज़र में नहीं चल सकता। इसका फ़ॉर्मैट समर्थित नहीं है - सुनने के लिए इसे डाउनलोड करें।"
 }
