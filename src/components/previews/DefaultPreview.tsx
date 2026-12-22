@@ -1,6 +1,6 @@
 import type { OdFileObject } from '../../types'
 import { FontAwesomeIcon } from '@fortawesome/react-fontawesome'
-import { useTranslation } from 'next-i18next'
+import { useTranslation } from 'react-i18next'
 import { getFileIcon } from '../../utils/getFileIcon'
 import { formatModifiedDateTime, humanFileSize } from '../../utils/fileDetails'
 import DownloadButtonGroup from '../DownloadBtnGtoup'

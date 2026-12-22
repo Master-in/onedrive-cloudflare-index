@@ -11,7 +11,7 @@
  */
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { readFileSync } from 'node:fs'
+import { existsSync, readFileSync } from 'node:fs'
 
 const read = (name) => readFileSync(new URL('../' + name, import.meta.url), 'utf8')
 const pkg = JSON.parse(read('package.json'))
@@ -25,16 +25,23 @@ test('the repository pins pnpm 10 and its v9 lockfile', () => {
 test('next dev uses webpack, because next.config.js only configures the webpack pipeline', () => {
   assert.equal(pkg.scripts.dev, 'next dev --webpack')
   assert.equal(pkg.scripts.build, 'next build --webpack')
-  assert.match(read('next.config.js'), /webpack: config =>/)
+  // The webpack section (and its i18next-fs-backend alias) was removed with next-i18next:
+  // the app builds its own i18next instance, so nothing needs the alias. dev/build still pass
+  // --webpack because next.config.js carries no turbopack configuration.
+  assert.match(read('next.config.js'), /workerThreads: false/)
 })
 
-test('both patches are registered where pnpm 10 reads them', () => {
+test('the one remaining patch is registered where pnpm 10 reads it', () => {
   assert.equal(pkg.pnpm, undefined)
   assert.doesNotMatch(read('package.json'), /patchedDependencies/)
   const workspace = read('pnpm-workspace.yaml')
   assert.match(workspace, /patchedDependencies:/)
   assert.match(workspace, /'@opennextjs\/cloudflare@1\.20\.20': patches\/@opennextjs__cloudflare@1\.20\.20\.patch/)
-  assert.match(workspace, /next-i18next@13\.0\.3: patches\/next-i18next@13\.0\.3\.patch/)
+  // The next-i18next patch died with the dependency. It existed to replace that package's
+  // `i18next-fs-backend` import with a no-op; this app now builds its own i18next instance and
+  // never imports next-i18next, so there is nothing to patch.
+  assert.doesNotMatch(workspace, /next-i18next/)
+  assert.equal(existsSync(new URL('../patches/next-i18next@13.0.3.patch', import.meta.url)), false)
 })
 
 test('the converted lockfile resolves the patched adapter and none of the removed packages', () => {

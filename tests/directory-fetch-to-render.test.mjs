@@ -70,7 +70,7 @@ const STUBS = {
   'swr/infinite': 'export default function useSWRInfinite() { return { data: undefined, error: undefined, size: 0, setSize() {}, mutate() {} } }',
   'next/link': 'export default function Link(p){const {href,children,...r}=p;return globalThis.React.createElement("a",{href:typeof href==="string"?href:"#",...r},children)}',
   'next/router': 'export const useRouter=()=>({asPath:"/",pathname:"/",query:{},push(){},reload(){}});export default {useRouter}',
-  'next-i18next': 'export const useTranslation=()=>({t:(k)=>k});export const Trans=p=>p.i18nKey;export const serverSideTranslations=async()=>({})',
+  'react-i18next': 'export const useTranslation=()=>({t:(k)=>k});export const Trans=p=>p.i18nKey;export const serverSideTranslations=async()=>({})',
   '@fortawesome/react-fontawesome': 'export const FontAwesomeIcon=()=>null',
 }
 

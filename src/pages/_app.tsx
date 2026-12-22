@@ -61,8 +61,8 @@ import {
 
 import type { AppProps } from 'next/app'
 import NextNProgress from 'nextjs-progressbar'
-import { appWithTranslation } from 'next-i18next'
-import { i18nClientConfig } from '../utils/i18nConfig'
+import { I18nextProvider } from 'react-i18next'
+import { activateLocale, getI18n } from '../utils/i18nConfig'
 
 // Brand icons are not registered here. The barrel package re-exports all 465 of them with their
 // glyph paths, and spreading that list into library.add() put every one into the first-load bundle
@@ -119,13 +119,25 @@ library.add(
 )
 
 function MyApp({ Component, pageProps }: AppProps) {
+  // The locale is decided per request by next.config's i18n routing and carried in pageProps
+  // by getServerSideProps. Arming the shared instance during render, not in an effect, keeps
+  // the very first paint translated: an effect runs after the markup exists.
+  const locale = pageProps?.i18n?.locale
+  const bundles = pageProps?.i18n?.bundles
+  const i18n = getI18n()
+  if (bundles && locale) {
+    for (const [namespace, bundle] of Object.entries(bundles)) {
+      if (!i18n.hasResourceBundle(locale, namespace)) i18n.addResourceBundle(locale, namespace, bundle, true, true)
+    }
+  }
+  activateLocale(locale)
+
   return (
-    <>
+    <I18nextProvider i18n={i18n}>
       <NextNProgress height={2} color="var(--mi-primary)" options={{ showSpinner: false }} />
       <Component {...pageProps} />
-    </>
+    </I18nextProvider>
   )
 }
-// The explicit config carries a no-op backend, which is what stops next-i18next from
-// probing public/locales on disk during SSR (a worker runtime cannot read files).
-export default appWithTranslation(MyApp, i18nClientConfig)
+
+export default MyApp

@@ -2,7 +2,7 @@ import Link from 'next/link'
 import { useEffect, useRef } from 'react'
 import { FontAwesomeIcon } from '@fortawesome/react-fontawesome'
 import { faAngleRight, faHome } from '@fortawesome/free-solid-svg-icons'
-import { useTranslation } from 'next-i18next'
+import { useTranslation } from 'react-i18next'
 
 export default function Breadcrumb({ segments }: { segments: string[] }) {
   const { t } = useTranslation()

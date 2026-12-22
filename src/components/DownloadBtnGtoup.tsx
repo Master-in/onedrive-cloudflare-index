@@ -4,7 +4,7 @@ import { faCopy, faFileDownload, faPen } from '@fortawesome/free-solid-svg-icons
 import { IconProp } from '@fortawesome/fontawesome-svg-core'
 import toast from 'react-hot-toast'
 import { useCopyToClipboard } from '../utils/useCopyToClipboard'
-import { useTranslation } from 'next-i18next'
+import { useTranslation } from 'react-i18next'
 
 import Image from 'next/image'
 import { useRouter } from 'next/router'

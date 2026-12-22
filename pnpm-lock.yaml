@@ -8,9 +8,6 @@ patchedDependencies:
   '@opennextjs/cloudflare@1.20.20':
     hash: ba07d5cc90c7f84de5a4ef4e10aa23683d73c56b4ee499b1fb7366dbf338e628
     path: patches/@opennextjs__cloudflare@1.20.20.patch
-  next-i18next@13.0.3:
-    hash: 2460704f7097dba5621d0a8c74a422607491c6ae725f1f680ac6bd0d9cfe75c4
-    path: patches/next-i18next@13.0.3.patch
 
 importers:
 
@@ -50,8 +47,8 @@ importers:
         specifier: ^11.0.0
         version: 11.0.0
       i18next:
-        specifier: ^22.4.9
-        version: 22.4.9
+        specifier: ^27.2.16
+        version: 27.2.16(typescript@6.0.3)
       ioredis:
         specifier: ^6.2.0
         version: 6.2.0
@@ -68,8 +65,8 @@ importers:
         specifier: 16.5.3
         version: 16.5.3(@babel/core@7.29.17)(@types/node@20.19.43)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
       next-i18next:
-        specifier: ^13.0.3
-        version: 13.0.3(patch_hash=2460704f7097dba5621d0a8c74a422607491c6ae725f1f680ac6bd0d9cfe75c4)(i18next@22.4.9)(next@16.5.3(@babel/core@7.29.17)(@types/node@20.19.43)(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(react-i18next@12.1.4(i18next@22.4.9)(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(react@19.3.1)
+        specifier: ^16.5.3
+        version: 16.5.3(@types/react@19.3.3)(i18next@27.2.16(typescript@6.0.3))(next@16.5.3(@babel/core@7.29.17)(@types/node@20.19.43)(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(react-i18next@18.0.4(@types/react@19.3.3)(i18next@27.2.16(typescript@6.0.3))(react@19.3.1)(typescript@6.0.3))(react@19.3.1)
       nextjs-progressbar:
         specifier: ^0.0.16
         version: 0.0.16(next@16.5.3(@babel/core@7.29.17)(@types/node@20.19.43)(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(react@19.3.1)
@@ -86,8 +83,8 @@ importers:
         specifier: ^5.4.0
         version: 5.4.0(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
       react-i18next:
-        specifier: ^12.1.4
-        version: 12.1.4(i18next@22.4.9)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
+        specifier: ^18.0.4
+        version: 18.0.4(@types/react@19.3.3)(i18next@27.2.16(typescript@6.0.3))(react@19.3.1)(typescript@6.0.3)
       react-markdown:
         specifier: ^10.1.0
         version: 10.1.0(@types/react@19.3.3)(react@19.3.1)
@@ -1825,8 +1822,10 @@ packages:
   '@types/hast@3.0.5':
     resolution: {integrity: sha512-rp/ezSWaD1m44dPKICGhiskI13nVr7qTloFwDa/IYkhhf5nzwP+zIQcIJh3WIFSBOy/H1PzB40jPjMDksN4F+g==}
 
-  '@types/hoist-non-react-statics@3.3.1':
-    resolution: {integrity: sha512-iMIqiko6ooLrTh1joXodJK5X9xeEALT1kM5G3ZLhD3hszxBdIEd5C75U834D9mLcINgD4OyZf5uQXjkuYydWvA==}
+  '@types/hoist-non-react-statics@3.3.7':
+    resolution: {integrity: sha512-PQTyIulDkIDro8P+IHbKCsw7U2xxBYflVzW/FgWdCAePD9xGSidgA76/GeJ6lBKoblyhf9pBY763gbrN+1dI8g==}
+    peerDependencies:
+      '@types/react': '*'
 
   '@types/json-schema@7.0.15':
     resolution: {integrity: sha512-5+fP8P8MFNC+AyZCDxrB2pkZFPGzqQWUzpSeuuVLvm8VMcorNYavBqoFcxK8bQz4Qsbn4oUEEem4wDLfcysGHA==}
@@ -3190,8 +3189,8 @@ packages:
   hoist-non-react-statics@3.3.2:
     resolution: {integrity: sha512-/gGivxi8JPKWNm/W0jSmzcMPpfpPLc3dY/6GxhX2hQ9iGj3aDfklV4ET7NjKpSinLpJ5vafa9iiGIEZg10SfBw==}
 
-  html-parse-stringify@3.0.1:
-    resolution: {integrity: sha512-KknJ50kTInJ7qIScF3jeaFRpMpE8/lfiTdzf/twXyPBLAGrLRTmkz3AdTnKeh40X8k9L2fdYwEp/42WGXIRGcg==}
+  html-parse-stringify@4.0.1:
+    resolution: {integrity: sha512-0zHsZJrK7S3K2aucXWL6ycoYJ/iNtIcFHC/nYQgFklPtrv5LpJctIiSCroWZWeuoXvuyFdzp6KzjJQ+OT5MfFw==}
 
   html-url-attributes@3.0.1:
     resolution: {integrity: sha512-ol6UPyBWqsrO6EJySPz2O7ZSr856WDrEzM5zMqp+FJJLGMW35cLYmmZnl0vztAZxRUoNZJFTCohfjuIJ8I4QBQ==}
@@ -3213,16 +3212,25 @@ packages:
   humanize-ms@1.2.1:
     resolution: {integrity: sha512-Fl70vYtsAFb/C06PTS9dZBo7ihau+Tu/DNCk/OyHhea07S+aeMWpFFkUaXRa8fI+ScZbEI8dfSxwY7gxZ9SAVQ==}
 
-  i18next-fs-backend@2.1.1:
-    resolution: {integrity: sha512-FTnj+UmNgT3YRml5ruRv0jMZDG7odOL/OP5PF5mOqvXud2vHrPOOs68Zdk6iqzL47cnnM0ZVkK2BAvpFeDJToA==}
-
   i18next-parser@7.6.0:
     resolution: {integrity: sha512-NpBhaPzQXo9mo5nBP/eniOgUOlbDEd6WV7oEslUz3cxM8vClCz4c09iJ16tWUOTqbqSwoN2qhU2Y8w23SMwSnw==}
     engines: {node: ^14.13.1 || >=16.0.0 || >=18.0.0, npm: '>=6', yarn: '>=1'}
     hasBin: true
 
+  i18next-resources-to-backend@1.3.1:
+    resolution: {integrity: sha512-ocVgGegvLm/r7+mM7b04bMxJPo4ZM6qIDotAScWT5vAGuQrD6L2H2zTUTwNdTQZxM8tOw+DO/yEWfg8GLegoQQ==}
+
   i18next@22.4.9:
     resolution: {integrity: sha512-8gWMmUz460KJDQp/ob3MNUX84cVuDRY9PLFPnV8d+Qezz/6dkjxwOaH70xjrCNDO+JrUL25iXfAIN9wUkInNZw==}
+
+  i18next@27.2.16:
+    resolution: {integrity: sha512-eSnnyDZknNWxoqasLCZxf6VsDFwIjLKgLExelNWn74t6rR/EgSE1IJB+KulmXCp2x9AGjGhCBEGUXVfg2HkJYw==}
+    engines: {node: '>=22'}
+    peerDependencies:
+      typescript: ^5 || ^6 || ^7
+    peerDependenciesMeta:
+      typescript:
+        optional: true
 
   iconv-lite@0.7.3:
     resolution: {integrity: sha512-IKXpvIzjnC9XTAUbVBcMfGS0EPaIXtW6v+zr+RRp+hqULEpo0owZax6wyRwPOJbWbzjYspQwusTsfVr0ifh4uQ==}
@@ -3894,14 +3902,24 @@ packages:
     resolution: {integrity: sha512-NMPBRMJgiQHjbd8phG3Vebdx4kZ1H121rbl5IkMqeOsahptB9BKo/d7oJ3zTXqTgagn2bWlNSXkh0QUGM31RYg==}
     engines: {node: '>=18'}
 
-  next-i18next@13.0.3:
-    resolution: {integrity: sha512-7AA8J6WbkxRBtSf1+97LSAE7btxWZHsBIJEJ3FuTSBgYtpRiO5NGjcb8XbNAlz6yGU0TtS+yZE+/Wu83KhIT1Q==}
-    engines: {node: '>=14'}
+  next-i18next@16.5.3:
+    resolution: {integrity: sha512-yzOEWCmtCF4HRJUGEizuNW4MhINxoahatglXi6W4OtjjP3ZXicUAn0zfZ/Xwckc6+VvPPi7mx7JPWkOeYgAFWg==}
+    engines: {node: '>=20'}
     peerDependencies:
-      i18next: ^22.0.6
-      next: '>= 12.0.0'
-      react: '>= 17.0.2'
-      react-i18next: ^12.1.1
+      '@types/react': '*'
+      i18next: '>= 23.7.13'
+      i18next-icu: '>= 2.0.0'
+      i18next-mf2: '>= 1.0.0'
+      next: '>= 14.1.0'
+      react: '>= 18.0.0'
+      react-i18next: '>= 14.0.0'
+    peerDependenciesMeta:
+      '@types/react':
+        optional: true
+      i18next-icu:
+        optional: true
+      i18next-mf2:
+        optional: true
 
   next-tick@1.1.0:
     resolution: {integrity: sha512-CXdUiJembsNjuToQvxayPZF9Vqht7hewsvy2sOWafLvi2awflj9mOC6bHIg50orX8IJvWKY9wYQ/zB2kogPslQ==}
@@ -4289,17 +4307,18 @@ packages:
       react: '>=16.8.0'
       react-dom: '>=16.8.0'
 
-  react-i18next@12.1.4:
-    resolution: {integrity: sha512-XQND7jYtgM7ht5PH3yIZljCRpAMTlH/zmngM9ZjToqa+0BR6xuu8c7QF0WIIOEjcMTB2S3iOfpN/xG/ZrAnO6g==}
+  react-i18next@18.0.4:
+    resolution: {integrity: sha512-RxdUjIJJXFtPy1V431Nq3C8kyZ00X19QUDMrKio8BvsvzNS+D6AyIe2RdY3QVABf9r56yacqz5rTZq9uxW+dXw==}
+    engines: {node: '>=22'}
     peerDependencies:
-      i18next: '>= 19.0.0'
-      react: '>= 16.8.0'
-      react-dom: '*'
-      react-native: '*'
+      '@types/react': '*'
+      i18next: '>= 27.0.1'
+      react: '>= 18.0.0'
+      typescript: ^5 || ^6 || ^7
     peerDependenciesMeta:
-      react-dom:
+      '@types/react':
         optional: true
-      react-native:
+      typescript:
         optional: true
 
   react-is@16.13.1:
@@ -4946,10 +4965,6 @@ packages:
   vinyl@3.0.0:
     resolution: {integrity: sha512-rC2VRfAVVCGEgjnxHUnpIVh3AGuk62rP3tqVrn+yab0YH7UULisC085+NYH+mnqf3Wx4SpSi1RQMwudL89N03g==}
     engines: {node: '>=10.13.0'}
-
-  void-elements@3.1.0:
-    resolution: {integrity: sha512-Dhxzh5HZuiHQhbvTW9AMetFfBHDMYpo23Uo9btPXgdYP+3T5S+p+jgNy7spra+veYhBP2dCSgxR/i2Y02h5/6w==}
-    engines: {node: '>=0.10.0'}
 
   vue-template-compiler@2.7.14:
     resolution: {integrity: sha512-zyA5Y3ArvVG0NacJDkkzJuPQDF8RFeRlzV2vLeSnhSpieO6LK2OVbdLPi5MPPs09Ii+gMO8nY4S3iKQxBxDmWQ==}
@@ -6854,7 +6869,7 @@ snapshots:
     dependencies:
       '@types/unist': 2.0.6
 
-  '@types/hoist-non-react-statics@3.3.1':
+  '@types/hoist-non-react-statics@3.3.7(@types/react@19.3.3)':
     dependencies:
       '@types/react': 19.3.3
       hoist-non-react-statics: 3.3.2
@@ -8549,9 +8564,7 @@ snapshots:
     dependencies:
       react-is: 16.13.1
 
-  html-parse-stringify@3.0.1:
-    dependencies:
-      void-elements: 3.1.0
+  html-parse-stringify@4.0.1: {}
 
   html-url-attributes@3.0.1: {}
 
@@ -8583,8 +8596,6 @@ snapshots:
     dependencies:
       ms: 2.1.3
 
-  i18next-fs-backend@2.1.1: {}
-
   i18next-parser@7.6.0:
     dependencies:
       '@babel/runtime': 7.20.13
@@ -8610,9 +8621,17 @@ snapshots:
     transitivePeerDependencies:
       - supports-color
 
+  i18next-resources-to-backend@1.3.1:
+    dependencies:
+      '@babel/runtime': 7.29.20
+
   i18next@22.4.9:
     dependencies:
       '@babel/runtime': 7.20.13
+
+  i18next@27.2.16(typescript@6.0.3):
+    optionalDependencies:
+      typescript: 6.0.3
 
   iconv-lite@0.7.3:
     dependencies:
@@ -9471,17 +9490,17 @@ snapshots:
     dependencies:
       content-type: 2.1.0
 
-  next-i18next@13.0.3(patch_hash=2460704f7097dba5621d0a8c74a422607491c6ae725f1f680ac6bd0d9cfe75c4)(i18next@22.4.9)(next@16.5.3(@babel/core@7.29.17)(@types/node@20.19.43)(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(react-i18next@12.1.4(i18next@22.4.9)(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(react@19.3.1):
+  next-i18next@16.5.3(@types/react@19.3.3)(i18next@27.2.16(typescript@6.0.3))(next@16.5.3(@babel/core@7.29.17)(@types/node@20.19.43)(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(react-i18next@18.0.4(@types/react@19.3.3)(i18next@27.2.16(typescript@6.0.3))(react@19.3.1)(typescript@6.0.3))(react@19.3.1):
     dependencies:
-      '@babel/runtime': 7.20.13
-      '@types/hoist-non-react-statics': 3.3.1
-      core-js: 3.27.2
+      '@types/hoist-non-react-statics': 3.3.7(@types/react@19.3.3)
       hoist-non-react-statics: 3.3.2
-      i18next: 22.4.9
-      i18next-fs-backend: 2.1.1
+      i18next: 27.2.16(typescript@6.0.3)
+      i18next-resources-to-backend: 1.3.1
       next: 16.5.3(@babel/core@7.29.17)(@types/node@20.19.43)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
       react: 19.3.1
-      react-i18next: 12.1.4(i18next@22.4.9)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
+      react-i18next: 18.0.4(@types/react@19.3.3)(i18next@27.2.16(typescript@6.0.3))(react@19.3.1)(typescript@6.0.3)
+    optionalDependencies:
+      '@types/react': 19.3.3
 
   next-tick@1.1.0: {}
 
@@ -9832,14 +9851,14 @@ snapshots:
       react: 19.3.1
       react-dom: 19.3.1(react@19.3.1)
 
-  react-i18next@12.1.4(i18next@22.4.9)(react-dom@19.3.1(react@19.3.1))(react@19.3.1):
+  react-i18next@18.0.4(@types/react@19.3.3)(i18next@27.2.16(typescript@6.0.3))(react@19.3.1)(typescript@6.0.3):
     dependencies:
-      '@babel/runtime': 7.20.13
-      html-parse-stringify: 3.0.1
-      i18next: 22.4.9
+      html-parse-stringify: 4.0.1
+      i18next: 27.2.16(typescript@6.0.3)
       react: 19.3.1
     optionalDependencies:
-      react-dom: 19.3.1(react@19.3.1)
+      '@types/react': 19.3.3
+      typescript: 6.0.3
 
   react-is@16.13.1: {}
 
@@ -10714,8 +10733,6 @@ snapshots:
       remove-trailing-separator: 1.1.0
       replace-ext: 2.0.0
       teex: 1.0.1
-
-  void-elements@3.1.0: {}
 
   vue-template-compiler@2.7.14:
     dependencies:

@@ -19,7 +19,7 @@ const swc = await import('next/dist/build/swc/index.js')
 const stub = code => ({ url: 'data:text/javascript,' + encodeURIComponent(code), shortCircuit: true })
 
 const STUBS = {
-  'next-i18next': 'export const useTranslation=()=>({t:(k)=>k});export const Trans=p=>p.i18nKey;export const serverSideTranslations=async()=>({})',
+  'react-i18next': 'export const useTranslation=()=>({t:(k)=>k});export const Trans=p=>p.i18nKey;export const serverSideTranslations=async()=>({})',
   'react-syntax-highlighter': "export const LightAsync = props => globalThis.React.createElement('pre', { 'data-language': props.language, 'data-keys': Object.keys(props).join(','), 'data-tag': props.PreTag }, props.children)",
   'react-syntax-highlighter/dist/cjs/styles/hljs': 'export const tomorrowNight={};export const tomorrow={};export const tomorrowNightEighties={}',
   '../../utils/fetchOnMount': 'export default () => globalThis.__markdownState',

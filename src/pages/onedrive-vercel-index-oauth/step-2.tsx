@@ -9,7 +9,7 @@ import {
   faExclamationTriangle,
   faExternalLinkAlt,
 } from '@fortawesome/free-solid-svg-icons'
-import { useTranslation, Trans } from 'next-i18next'
+import { useTranslation, Trans } from 'react-i18next'
 import { serverSideTranslations } from '../../utils/i18nServer'
 
 import siteConfig from '../../../config/site.config'

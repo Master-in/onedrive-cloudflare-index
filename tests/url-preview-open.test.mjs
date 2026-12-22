@@ -32,7 +32,7 @@ const STUBS = {
     'export const useRouter=()=>({asPath:globalThis.__asPath,pathname:"/[...path]",query:{},push(){}});export default {useRouter}',
   // Interpolation matters here: the button title embeds the link, so the stub must substitute
   // {{url}} the way i18next does.
-  'next-i18next':
+  'react-i18next':
     'export const useTranslation=()=>({t:(k,o)=>o&&typeof o.url==="string"?k.split("{{url}}").join(o.url):k});export default {}',
   'react-hot-toast': 'const f=()=>{};export default {success:f,error:f,loading:f,dismiss:f}',
   'use-clipboard-copy': 'export const useClipboard=()=>({copy(){}})',

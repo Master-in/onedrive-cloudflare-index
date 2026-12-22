@@ -159,7 +159,8 @@ docs/                仓库内笔记，见「文档」一节
 
 `public/locales` 里随仓库提供 8 种语言：`de-DE`、`en`、`es`、`hi`、`id`、`tr-TR`、`zh-CN`、`zh-TW`，默认 `en`。键是扁平的（`keySeparator: false`），统一放在 `common` 命名空间下。有两点值得知道：
 
-- `src/utils/i18nResources.ts` 静态导入这些 JSON，`src/utils/i18nServer.ts` 则是 `next-i18next` 的 `serverSideTranslations` 的替代品，从上述导入取数据而不是读文件系统。页面的调用方式完全不变，但渲染不再依赖 `node:fs`。
+- `src/utils/i18nResources.ts` 静态导入这些 JSON。`src/utils/i18nConfig.ts` 用它们自建一个 i18next 实例（`getI18n` / `activateLocale`），`src/utils/i18nServer.ts` 负责把当前语言的词典放进 pageProps，`_app` 再用 `I18nextProvider` 把它交给组件。渲染不依赖 `node:fs`。
+- 不再使用 `next-i18next`：它 16 版已转向 App Router，只导出 `defineConfig` 等路径工具。本项目是 Pages Router + `next.config.js` 的 `i18n` 路由，需要用到的 `useTranslation` / `Trans` 直接来自 `react-i18next`。
 - `pnpm run extract` 会重新生成词条；`next-i18next.config.js` 与 `i18next-parser.config.js` 的分隔符设置必须一致，否则键会漂移。
 
 ## 视频播放

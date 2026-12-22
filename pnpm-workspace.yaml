@@ -3,7 +3,6 @@
 # Keep every patched dependency here so a frozen install applies both patches on CI as well.
 patchedDependencies:
   '@opennextjs/cloudflare@1.20.20': patches/@opennextjs__cloudflare@1.20.20.patch
-  next-i18next@13.0.3: patches/next-i18next@13.0.3.patch
 
 # pnpm 10 blocks dependency lifecycle scripts unless they are allowed explicitly, and an allow-list
 # keeps a frozen install deterministic without hiding the scripts behind --ignore-scripts.

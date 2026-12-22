@@ -45,7 +45,7 @@ const STUBS = {
   'next/image': 'export default function Image(p){return globalThis.React.createElement("img",{src:p.src,alt:p.alt})}',
   // Mirror the real no-SSR boundary without pulling the lazy module into this graph.
   'next/dynamic': 'export default function dynamic(loader,options){const C=()=>null;C.loader=loader;C.options=options;return C}',
-  'next-i18next': 'export const useTranslation=()=>({t:k=>k});export const Trans=p=>p.i18nKey;export const serverSideTranslations=async()=>({})',
+  'react-i18next': 'export const useTranslation=()=>({t:k=>k});export const Trans=p=>p.i18nKey;export const serverSideTranslations=async()=>({})',
   'react-hot-toast': 'const f=()=>{};export default {success:f,error:f,loading:f,dismiss:f};export const Toaster=()=>null',
   'use-clipboard-copy': 'export const useClipboard=()=>({copy(){}})',
   'crypto-js/sha256': 'export default x=>String(x)',

@@ -1,5 +1,3 @@
-import nextI18nextConfig from '../../next-i18next.config'
-
 import deDE from '../../public/locales/de-DE/common.json'
 import en from '../../public/locales/en/common.json'
 import es from '../../public/locales/es/common.json'
@@ -29,7 +27,10 @@ export const localeResources: LocaleResources = {
   'zh-TW': { common: zhTW as NamespaceBundle },
 }
 
-export const defaultLocale: string = nextI18nextConfig.i18n.defaultLocale
+// Declared here rather than read from next-i18next.config: i18nConfig imports this module,
+// and importing it back would create a cycle that ESM resolves by leaving one side partly
+// initialised.
+export const defaultLocale = 'en'
 
 /** Map a requested locale onto a bundled dictionary, falling back to the default locale. */
 export function resolveLocale(locale?: string | null): string {

@@ -1,7 +1,7 @@
 import type { IconProp } from '@fortawesome/fontawesome-svg-core'
 import { FontAwesomeIcon } from '@fortawesome/react-fontawesome'
 import { faTh, faThList } from '@fortawesome/free-solid-svg-icons'
-import { useTranslation } from 'next-i18next'
+import { useTranslation } from 'react-i18next'
 import useLocalStorage from '../utils/useLocalStorage'
 
 // Keep the stored object shape compatible with existing layout preferences and FileListing.

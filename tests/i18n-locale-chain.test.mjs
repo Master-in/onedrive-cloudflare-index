@@ -73,7 +73,7 @@ const { I18nextProvider, useTranslation } = await import('react-i18next')
 
 const { serverSideTranslations } = await import('../src/utils/i18nServer.ts')
 const { localeResources, resolveLocale, defaultLocale } = await import('../src/utils/i18nResources.ts')
-const { i18nClientConfig } = await import('../src/utils/i18nConfig.ts')
+const { getI18n, activateLocale, bundlesFor, locales } = await import('../src/utils/i18nConfig.ts')
 
 const require = createRequire(import.meta.url)
 
@@ -90,34 +90,35 @@ const expectedValue = (value, values) => {
 
 const VALUES = { url: 'URL-VALUE', path: 'PATH-VALUE' }
 
-/** Init the client i18next the way next-i18next does with the page props it was given. */
+/**
+ * Arm an i18next instance from page props, exactly the way _app does it.
+ *
+ * A fresh instance per call rather than the app's singleton keeps these cases independent; the
+ * point is to prove the props are sufficient to translate, which is what the real provider
+ * relies on.
+ */
 const clientFor = async props => {
   const instance = i18next.createInstance()
-  // The backend declared by the client config is the inlined no-op one, never a filesystem one.
-  assert.equal(i18nClientConfig.use.length, 1)
-  assert.equal(i18nClientConfig.use[0].type, 'backend')
-  instance.use(i18nClientConfig.use[0])
-
   await instance.init({
-    ...i18nClientConfig.i18n,
-    lng: props._nextI18Next.initialLocale,
-    ns: props._nextI18Next.ns,
+    lng: props.i18n.locale,
+    fallbackLng: defaultLocale,
     defaultNS: 'common',
-    resources: props._nextI18Next.initialI18nStore,
-    keySeparator: i18nClientConfig.keySeparator,
-    namespaceSeparator: i18nClientConfig.namespaceSeparator,
-    pluralSeparator: i18nClientConfig.pluralSeparator,
-    contextSeparator: i18nClientConfig.contextSeparator,
+    ns: ['common'],
+    resources: { [props.i18n.locale]: props.i18n.bundles },
+    keySeparator: false,
+    nsSeparator: false,
+    pluralSeparator: '——',
+    contextSeparator: '——',
+    returnNull: false,
     interpolation: { escapeValue: false },
+    initAsync: false,
   })
-
   return instance
 }
 
 test('the eight shipped locales are the ones the app configures', () => {
-  assert.deepEqual([...LOCALES].sort(), [...i18nClientConfig.i18n.locales].sort())
+  assert.deepEqual([...LOCALES].sort(), [...locales].sort())
   assert.equal(LOCALES.length, 8)
-  assert.equal(defaultLocale, i18nClientConfig.i18n.defaultLocale)
 })
 
 for (const locale of LOCALES) {
@@ -125,9 +126,8 @@ for (const locale of LOCALES) {
     const bundle = sourceBundle(locale)
     const props = await serverSideTranslations(locale, ['common'])
 
-    assert.equal(props._nextI18Next.initialLocale, locale)
-    assert.deepEqual(props._nextI18Next.ns, ['common'])
-    const shipped = props._nextI18Next.initialI18nStore[locale]['common']
+    assert.equal(props.i18n.locale, locale)
+    const shipped = props.i18n.bundles['common']
     assert.deepEqual(Object.keys(shipped).sort(), Object.keys(bundle).sort(), 'every shipped key is in page props')
     assert.deepEqual(shipped, bundle, 'page props carry the dictionary verbatim')
 
@@ -154,42 +154,37 @@ for (const locale of LOCALES) {
 
 
 /**
- * next-i18next caches one i18next instance per server process and clones it for every later
- * request. i18next cloneInstance copies store/services/language only, so the resources handed to the
- * clone are dropped. Without the addResourceBundle fix in patches/next-i18next@13.0.3.patch this
- * test answers with the first locale and the shared store only ever contains that first locale.
+ * The shared-instance regression that replaced next-i18next's clone handling.
+ *
+ * This app keeps ONE i18next instance per process (getI18n) and switches its language per
+ * request, instead of next-i18next's clone-per-request scheme whose resource loss needed a
+ * patch. The risk that remains is the mirror image: if arming a second locale overwrote the
+ * first, a later request for the first locale would render the wrong language. Each locale in
+ * each order is therefore re-checked after the switch, and its bundle must still be present in
+ * the shared store.
  */
-test('two locales in one server process keep their own bundles (SSR clone regression)', async () => {
-  const createServerClient = require('next-i18next/dist/commonjs/createClient/node.js')
+test('switching between locales keeps every bundle in the shared instance', () => {
   const orders = [
     ['de-DE', 'zh-CN'],
     ['es', 'tr-TR'],
     ['zh-CN', 'de-DE', 'zh-CN'],
   ]
+  const i18n = getI18n()
   for (const order of orders) {
     for (const locale of order) {
       const bundle = sourceBundle(locale)
-      const { i18n, initPromise } = createServerClient({
-        ...i18nClientConfig.i18n,
-        lng: locale,
-        ns: ['common'],
-        defaultNS: 'common',
-        resources: { [locale]: { common: bundle } },
-        use: i18nClientConfig.use,
-        keySeparator: i18nClientConfig.keySeparator,
-        namespaceSeparator: i18nClientConfig.namespaceSeparator,
-        pluralSeparator: i18nClientConfig.pluralSeparator,
-        contextSeparator: i18nClientConfig.contextSeparator,
-        interpolation: { escapeValue: false },
-      })
-      await initPromise
+      const resolved = activateLocale(locale)
       const label = locale + ' after ' + order.join(' -> ')
+      assert.equal(resolved, locale)
       assert.equal(i18n.language, locale)
       assert.equal(i18n.t('Files'), bundle.Files, label)
       assert.equal(i18n.t('Skip to content'), bundle['Skip to content'], label)
-      assert.ok(i18n.services.resourceStore.data[locale], label + ': bundle must be in the shared store')
+      assert.ok(i18n.hasResourceBundle(locale, 'common'), label + ': bundle must stay in the shared store')
+      assert.deepEqual(Object.keys(bundlesFor(locale)), ['common'], label + ': one namespace')
     }
   }
+  // Leave the shared instance in the default locale for any later suite.
+  activateLocale(defaultLocale)
 })
 
 for (const locale of LOCALES) {
@@ -220,7 +215,7 @@ test('an unknown or missing locale falls back to the default locale', async () =
 
   for (const requested of [null, 'fr-FR']) {
     const props = await serverSideTranslations(requested, ['common'])
-    assert.equal(props._nextI18Next.initialLocale, defaultLocale)
-    assert.deepEqual(props._nextI18Next.initialI18nStore[defaultLocale]['common'], sourceBundle(defaultLocale))
+    assert.equal(props.i18n.locale, defaultLocale)
+    assert.deepEqual(props.i18n.bundles['common'], sourceBundle(defaultLocale))
   }
 })

@@ -18,7 +18,7 @@ const swc = await import('next/dist/build/swc/index.js')
 
 const stub = code => ({ url: 'data:text/javascript,' + encodeURIComponent(code), shortCircuit: true })
 const STUBS = {
-  'next-i18next': 'export const useTranslation=()=>({t:(k)=>k});export const Trans=p=>p.i18nKey;export const serverSideTranslations=async()=>({})',
+  'react-i18next': 'export const useTranslation=()=>({t:(k)=>k});export const Trans=p=>p.i18nKey;export const serverSideTranslations=async()=>({})',
   // The layout button is the only FontAwesome use here; the icon glyph is not under test.
   '@fortawesome/react-fontawesome': 'export const FontAwesomeIcon=()=>null',
 }

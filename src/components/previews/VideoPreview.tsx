@@ -3,7 +3,7 @@ import type { OdFileObject } from '../../types'
 import { type SyntheticEvent, FC, useCallback, useEffect, useRef, useState } from 'react'
 import { useRouter } from 'next/router'
 import Head from 'next/head'
-import { useTranslation } from 'next-i18next'
+import { useTranslation } from 'react-i18next'
 
 import axios from 'axios'
 import toast from 'react-hot-toast'

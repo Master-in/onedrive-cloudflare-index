@@ -188,7 +188,7 @@ const STUBS = {
     'export default function Link(p){const {href,children,...r}=p;return globalThis.React.createElement("a",{href:typeof href==="string"?href:"#",...r},children)}',
   'next/head': 'export default function Head(p){return globalThis.React.createElement("div",{"data-head":""},p.children)}',
   'next/image': 'export default function Image(p){return globalThis.React.createElement("img",{src:p.src,alt:p.alt})}',
-  'next-i18next': 'export const useTranslation=()=>({t:(k,o)=>o?String(k).replace(/\{\{(\w+)\}\}/g,(_,n)=>String(o[n])):k});export const Trans=p=>p.i18nKey;export const serverSideTranslations=async()=>({})',
+  'react-i18next': 'export const useTranslation=()=>({t:(k,o)=>o?String(k).replace(/\{\{(\w+)\}\}/g,(_,n)=>String(o[n])):k});export const Trans=p=>p.i18nKey;export const serverSideTranslations=async()=>({})',
   'react-hot-toast': 'const f=()=>{};export default {success:f,error:f,loading:f,dismiss:f};export const Toaster=()=>null',
   'use-clipboard-copy': 'export const useClipboard=()=>({copied:false,copy(){}})',
   'crypto-js/sha256': 'export default x=>String(x)',

@@ -3,7 +3,7 @@ import toast from 'react-hot-toast'
 import JSZip from 'jszip'
 import styles from './FileBrowser.module.css'
 import { getItemPath } from './fileBrowserLinks'
-import { useTranslation } from 'next-i18next'
+import { useTranslation } from 'react-i18next'
 
 import { fetcher } from '../utils/fetchWithSWR'
 import { getStoredToken } from '../utils/protectedRouteHandler'

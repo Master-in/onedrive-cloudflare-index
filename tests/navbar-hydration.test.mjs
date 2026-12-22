@@ -18,7 +18,7 @@ const STUBS = {
   'next/image': 'export default function Image(p){const {src,alt,width,height,priority,...r}=p;return globalThis.React.createElement("img",{src,alt,width,height,...r})}',
   'next/link': 'export default function Link(p){const {href,children,...r}=p;return globalThis.React.createElement("a",{href:typeof href==="string"?href:"#",...r},children)}',
   'next/router': 'export const useRouter=()=>({asPath:"/private",pathname:"/private",query:{},push(){},reload(){}});export default {useRouter}',
-  'next-i18next': 'export const useTranslation=()=>({t:(k)=>k});export const Trans=p=>p.i18nKey;export const serverSideTranslations=async()=>({})',
+  'react-i18next': 'export const useTranslation=()=>({t:(k)=>k});export const Trans=p=>p.i18nKey;export const serverSideTranslations=async()=>({})',
   'react-hot-toast': 'const f=()=>{};export default {success:f,error:f,loading:f,dismiss:f};export const Toaster=()=>null',
   'react-hotkeys-hook': 'export const useHotkeys=()=>{}',
   // Headless UI v2 exposes the parts as flat exports instead of compound children.

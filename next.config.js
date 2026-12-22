@@ -1,5 +1,3 @@
-const path = require('path')
-
 const { i18n } = require('./next-i18next.config')
 
 module.exports = {
@@ -19,17 +17,9 @@ module.exports = {
     // are child processes (child_process.fork), where the same NODE_OPTIONS is legal.
     workerThreads: false,
   },
-  // next-i18next's node client imports i18next-fs-backend at module scope even when a config
-  // declares its own backend. That module reads locale files with node:fs and carries an eval
-  // for .js locale files; neither can work in a worker, and the module only adds an esbuild
-  // "Use of eval" warning plus dead weight to the deployed bundle. Every dictionary this app
-  // serves is inlined (src/utils/i18nResources.ts), so point the import at the local no-op
-  // backend instead of shipping a filesystem reader the runtime cannot use.
-  webpack: config => {
-    config.resolve.alias = {
-      ...config.resolve.alias,
-      'i18next-fs-backend': path.resolve(__dirname, 'src/utils/i18nNoopBackend.ts'),
-    }
-    return config
-  },
+  // There is no webpack alias any more. It used to point i18next-fs-backend at a local no-op,
+  // because next-i18next's node client imported that package at module scope and it reads
+  // public/locales with node:fs. Dropping next-i18next removed the importer: this app now
+  // builds its own i18next instance from the dictionaries inlined at build time
+  // (src/utils/i18nResources.ts), so nothing in the bundle reaches for a filesystem backend.
 }

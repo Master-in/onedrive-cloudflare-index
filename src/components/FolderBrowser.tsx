@@ -1,7 +1,7 @@
 import { FontAwesomeIcon } from '@fortawesome/react-fontawesome'
 import { faArrowAltCircleDown, faCopy, faFolder } from '@fortawesome/free-regular-svg-icons'
 import emojiRegex from 'emoji-regex'
-import { useTranslation } from 'next-i18next'
+import { useTranslation } from 'react-i18next'
 import { ReactNode, useEffect, useRef } from 'react'
 import toast from 'react-hot-toast'
 import { useCopyToClipboard } from '../utils/useCopyToClipboard'

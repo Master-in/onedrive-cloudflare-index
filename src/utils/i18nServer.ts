@@ -1,35 +1,32 @@
-import { localeResources, resolveLocale, type NamespaceBundle } from './i18nResources'
+import { bundlesFor, resolveLocale } from './i18nConfig'
+import type { NamespaceBundle } from './i18nResources'
 
-export interface NextI18NextProps {
-  _nextI18Next: {
-    initialI18nStore: Record<string, Record<string, NamespaceBundle>>
-    initialLocale: string
-    ns: string[]
+/**
+ * The pageProps i18n handoff.
+ *
+ * Every page that renders translated text returns this from `getServerSideProps`. The shape
+ * is deliberately plain - the locale plus its dictionaries - so `_app` can arm the i18next
+ * instance without a library in between, and the dictionaries travel in the page's own props
+ * instead of being fetched again by the browser.
+ */
+export interface I18nPageProps {
+  i18n: {
+    locale: string
+    bundles: Record<string, NamespaceBundle>
   }
 }
 
 /**
- * Drop-in replacement for next-i18next's serverSideTranslations that never touches the
- * filesystem, so it also runs inside workerd. Returns the same pageProps shape that
- * appWithTranslation consumes.
+ * Resolve the locale for a request and package its dictionaries.
+ *
+ * Replaces next-i18next's `serverSideTranslations`, which read public/locales from disk - a
+ * Worker cannot do that. This reads the bundles inlined at build time, so it runs in workerd
+ * and needs no backend.
  */
 export async function serverSideTranslations(
   initialLocale?: string | null,
-  namespacesRequired: string[] = ['common']
-): Promise<NextI18NextProps> {
+  _namespacesRequired: string[] = ['common']
+): Promise<I18nPageProps> {
   const locale = resolveLocale(initialLocale)
-  const bundles: Record<string, NamespaceBundle> = {}
-
-  for (const namespace of namespacesRequired) {
-    const bundle = localeResources[locale]?.[namespace]
-    if (bundle) bundles[namespace] = bundle
-  }
-
-  return {
-    _nextI18Next: {
-      initialI18nStore: { [locale]: bundles },
-      initialLocale: locale,
-      ns: namespacesRequired,
-    },
-  }
+  return { i18n: { locale, bundles: bundlesFor(locale) } }
 }
