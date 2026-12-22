@@ -22,14 +22,24 @@ const root = resolve(dirname(fileURLToPath(import.meta.url)), '..')
  * Each entry is copied verbatim. `from` is resolved from the installed package so the
  * copy can be proven to come from the locked version, not from a hand-edited file.
  */
+/**
+ * The version is read from the installed package instead of being repeated here. It is part of
+ * the public URL, so a bumped @videojs/react that left this constant behind would silently serve
+ * the old skin from the old directory - which is exactly what happened on the last upgrade.
+ */
+const VIDEOJS_VERSION = JSON.parse(
+  readFileSync(join(root, 'node_modules/@videojs/react/package.json'), 'utf8')
+).version
+const VENDOR_DIR = join(root, 'public/vendor/videojs', `react-${VIDEOJS_VERSION}`)
+
 const ASSETS = [
   {
     from: join(root, 'node_modules/@videojs/react/dist/default/presets/video/skin.css'),
-    to: join(root, 'public/vendor/videojs/react-10.8.0/skin.css'),
+    to: join(VENDOR_DIR, 'skin.css'),
   },
   {
     from: join(root, 'node_modules/@videojs/react/LICENSE'),
-    to: join(root, 'public/vendor/videojs/react-10.8.0/LICENSE'),
+    to: join(VENDOR_DIR, 'LICENSE'),
   },
 ]
 

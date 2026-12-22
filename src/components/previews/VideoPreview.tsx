@@ -8,8 +8,8 @@ import { useTranslation } from 'next-i18next'
 import axios from 'axios'
 import toast from 'react-hot-toast'
 import { Video, VideoPlayer, VideoSkin } from '@videojs/react/video'
-import { useAsync } from 'react-async-hook'
-import { useClipboard } from 'use-clipboard-copy'
+import { useCopyToClipboard } from '../../utils/useCopyToClipboard'
+import { useDynamicImport } from '../../utils/useDynamicImport'
 
 import { encodePath, getRawLink, getRoutePath, getThumbnailLink } from '../fileBrowserLinks'
 import { getBaseUrl } from '../../utils/getBaseUrl'
@@ -28,7 +28,7 @@ import CustomEmbedLinkMenu from '../CustomEmbedLinkMenu'
 // written for cascade layers and this project's PostCSS pipeline runs Tailwind 3, which
 // aborts the build on a bare `@layer base {}` ("no matching `@tailwind base` directive").
 // scripts/vendor-assets.mjs keeps the copy byte-identical to the pinned package.
-const SKIN_HREF = '/vendor/videojs/react-10.8.0/skin.css'
+const SKIN_HREF = '/vendor/videojs/react-10.10.0/skin.css'
 
 /** Fall back to 16:9 unless both dimensions are usable pixel counts. */
 const ratioOf = (width?: number, height?: number) =>
@@ -98,7 +98,7 @@ export const VideoSurface: FC<{
 const VideoPreview: FC<{ file: OdFileObject }> = ({ file }) => {
   const { asPath } = useRouter()
   const hashedToken = getStoredToken(asPath)
-  const clipboard = useClipboard()
+  const clipboard = useCopyToClipboard()
 
   const [menuOpen, setMenuOpen] = useState(false)
   const [track, setTrack] = useState<{ source: string; url: string } | null>(null)
@@ -163,10 +163,11 @@ const VideoPreview: FC<{ file: OdFileObject }> = ({ file }) => {
     loading: engineLoading,
     error: engineError,
     result: engine,
-  } = useAsync(async () => {
+  } = useDynamicImport(async () => {
     if (isFlv) {
       return (await import('mpegts.js')).default
     }
+    return undefined
   }, [isFlv])
 
   // useAsync keeps the result of its previous run, so after FLV -> MP4 the resolved engine

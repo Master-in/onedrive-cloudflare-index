@@ -3,7 +3,7 @@ import { FontAwesomeIcon } from '@fortawesome/react-fontawesome'
 import { faCopy, faFileDownload, faPen } from '@fortawesome/free-solid-svg-icons'
 import { IconProp } from '@fortawesome/fontawesome-svg-core'
 import toast from 'react-hot-toast'
-import { useClipboard } from 'use-clipboard-copy'
+import { useCopyToClipboard } from '../utils/useCopyToClipboard'
 import { useTranslation } from 'next-i18next'
 
 import Image from 'next/image'
@@ -49,7 +49,7 @@ const DownloadButtonGroup = () => {
   const { asPath } = useRouter()
   const hashedToken = getStoredToken(asPath)
 
-  const clipboard = useClipboard()
+  const clipboard = useCopyToClipboard()
   const [menuOpen, setMenuOpen] = useState(false)
 
   const { t } = useTranslation()

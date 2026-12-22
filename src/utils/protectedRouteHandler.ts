@@ -1,9 +1,10 @@
-import sha256 from 'crypto-js/sha256'
 import siteConfig from '../../config/site.config'
+import { sha256Hex } from './sha256'
 
-// Hash password token with SHA256
+// Hash password token with SHA256. sha256Hex replaces crypto-js, which is no longer maintained;
+// the output is the same lowercase hex, so stored tokens and the server's comparison still match.
 function encryptToken(token: string): string {
-  return sha256(token).toString()
+  return sha256Hex(token)
 }
 
 // Fetch stored token from localStorage and encrypt with SHA256

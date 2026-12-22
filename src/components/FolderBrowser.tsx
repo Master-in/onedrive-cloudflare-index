@@ -4,7 +4,7 @@ import emojiRegex from 'emoji-regex'
 import { useTranslation } from 'next-i18next'
 import { ReactNode, useEffect, useRef } from 'react'
 import toast from 'react-hot-toast'
-import { useClipboard } from 'use-clipboard-copy'
+import { useCopyToClipboard } from '../utils/useCopyToClipboard'
 
 import type { OdFolderChildren } from '../types'
 import { getBaseUrl } from '../utils/getBaseUrl'
@@ -101,7 +101,7 @@ function ItemActions({
   grid: boolean
 }) {
   const { t } = useTranslation()
-  const clipboard = useClipboard()
+  const clipboard = useCopyToClipboard()
   const copyLabel = item.folder ? t('Copy folder permalink') : t('Copy raw file permalink')
   const downloadLabel = item.folder ? t('Download folder') : t('Download file')
   const downloadIcon = <FontAwesomeIcon icon={faArrowAltCircleDown} />
@@ -156,7 +156,7 @@ function ItemActions({
 
 function SelectionToolbar({ model }: { model: FolderLayoutProps }) {
   const { t } = useTranslation()
-  const clipboard = useClipboard()
+  const clipboard = useCopyToClipboard()
   return (
     <div className={styles.toolbar}>
       <span>{t('{{count}} item(s)', { count: model.folderChildren.length })}</span>

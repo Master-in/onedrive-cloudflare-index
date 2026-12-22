@@ -61,8 +61,9 @@ const STUBS = {
   'next-i18next':
     'export const useTranslation=()=>({t:(k,o)=>o?String(k).replace(/\{\{(\w+)\}\}/g,(_,n)=>String(o[n])):k});export const Trans=p=>p.i18nKey;export const serverSideTranslations=async()=>({})',
   'react-hot-toast': 'const f=()=>{};export default {success:f,error:f,loading:f,dismiss:f};export const Toaster=()=>null',
-  'use-clipboard-copy': 'export const useClipboard=()=>({copied:false,copy(){}})',
-  'crypto-js/sha256': 'export default x=>String(x)',
+  // The hasher is stubbed to identity so a token can be asserted as its plain text; the real
+  // implementation is covered by tests/sha256.test.mjs. Matched by suffix in resolve(), because
+  // the module is imported as './sha256' from the component that owns it.
   'emoji-regex': 'export default ()=>new RegExp("(?![\\s\\S])")',
   axios: 'export default {get:()=>Promise.resolve({data:""})}',
   // A lazy import that never settles. The FLV branch must show its loading state while the
@@ -77,6 +78,8 @@ registerHooks({
     if (id === '@videojs/react/video') players.push(id)
     if (id === 'plyr' || id === 'plyr-react' || id.startsWith('plyr/')) players.push(id)
     if (STUBS[id]) return stub(STUBS[id])
+    if (id.endsWith('/sha256')) return stub('export const sha256Hex = x => String(x)')
+    if (id.endsWith('/useCopyToClipboard')) return stub('export const useCopyToClipboard=()=>({copied:false,copy(){}});export default useCopyToClipboard')
     if (id.endsWith('/site.config')) return stub('export default globalThis.__siteConfig')
     if (id.endsWith('/api.config')) return stub('export default globalThis.__apiConfig')
     if (id.endsWith('.css')) return stub('export default new Proxy({},{get:(_,k)=>String(k)})')
@@ -302,7 +305,7 @@ test('the global override pins the frame to the window without !important', asyn
   assert.doesNotMatch(rule[1], /!important/, 'layers plus specificity settle this without an escape hatch')
 
   const skinCss = readFileSync(
-    fileURLToPath(new URL('../public/vendor/videojs/react-10.8.0/skin.css', import.meta.url)),
+    fileURLToPath(new URL('../public/vendor/videojs/react-10.10.0/skin.css', import.meta.url)),
     'utf8'
   )
   assert.match(
@@ -504,16 +507,16 @@ test('the skin stylesheet is served from our own vendor path, not imported', asy
     /^import\s+['"]@videojs\/react\/video\/skin\.css['"]/m,
     'importing the vendor CSS re-enters the PostCSS pipeline that cannot parse it'
   )
-  assert.match(source, /const SKIN_HREF = '\/vendor\/videojs\/react-10\.8\.0\/skin\.css'/)
+  assert.match(source, /const SKIN_HREF = '\/vendor\/videojs\/react-10\.10\.0\/skin\.css'/)
 
   const tree = render(movieFile('movie.mp4'), '/dir/movie.mp4')
 
   await settle()
   const links = hosts(tree, 'link').filter(node => node.props.rel === 'stylesheet')
   assert.equal(links.length, 1, 'the stylesheet must be linked exactly once')
-  assert.equal(links[0].props.href, '/vendor/videojs/react-10.8.0/skin.css')
+  assert.equal(links[0].props.href, '/vendor/videojs/react-10.10.0/skin.css')
 
-  const vendored = new URL('../public/vendor/videojs/react-10.8.0/skin.css', import.meta.url)
+  const vendored = new URL('../public/vendor/videojs/react-10.10.0/skin.css', import.meta.url)
   assert.ok(existsSync(vendored), 'the vendored stylesheet must be checked in')
   const css = readFileSync(vendored, 'utf8')
   assert.match(css, /^@layer base \{/, 'the file must be the unmodified preset stylesheet')

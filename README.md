@@ -30,7 +30,7 @@
 | 方面 | 本分支的差异 |
 | --- | --- |
 | 框架 | Next.js `16.5.0`（Pages Router）配 React `19.3.1`。构建走 `next build --webpack`，不使用 Turbopack。 |
-| 视频播放器 | `@videojs/react` 锁定在 `10.8.0`。**只有 FLV 由 `mpegts.js` 接管**，喂的是播放器包裹的同一个 `<video>` 元素；MP4 等其余格式走浏览器原生解码，mpegts.js 不参与。播放器样式由 `scripts/vendor-assets.mjs` 复制到 `public/vendor/videojs/react-10.8.0/`。 |
+| 视频播放器 | `@videojs/react` 锁定在 `10.10.0`。**只有 FLV 由 `mpegts.js` 接管**，喂的是播放器包裹的同一个 `<video>` 元素；MP4 等其余格式走浏览器原生解码，mpegts.js 不参与。播放器样式由 `scripts/vendor-assets.mjs` 复制到 `public/vendor/videojs/react-10.8.0/`。 |
 | 托管 | Vercel 仍然可用（产物就是普通 Next.js 构建）；Cloudflare Workers 现在是正式目标，经 OpenNext 适配器（`@opennextjs/cloudflare` `1.20.20`、`wrangler` 4.x），`wrangler.jsonc`、`open-next.config.ts`、`public/_headers` 均已提交。 |
 | 本地化 | 服务端翻译在构建时从 `public/locales/` 内联（`src/utils/i18nResources.ts`、`src/utils/i18nServer.ts`），渲染过程完全不用 `node:fs` —— 这正是同一套渲染能在 `workerd` 里跑起来的原因。 |
 | 密钥 | Microsoft 客户端密钥只存在于服务端。`config/api.config.js` 里的 `obfuscatedClientSecret` 字段**仍然保留**，但值是空字符串，代码里也没有任何读取方。 |
@@ -166,7 +166,7 @@ docs/                仓库内笔记，见「文档」一节
 
 播放是本分支改动最大的部分：
 
-- `@videojs/react` `10.8.0` 提供 `Video`、`VideoPlayer`、`VideoSkin`，其 CSS 由 `public/vendor/videojs/react-10.8.0/skin.css` 提供。它不能从 `src` 直接 import：样式表用的是 Cascade Layers，而 Tailwind 3 遇到裸 `@layer base` 块会直接中断构建。`node scripts/vendor-assets.mjs` 从锁定版本复制该文件，副本一旦漂移，测试就会失败。
+- `@videojs/react` `10.10.0` 提供 `Video`、`VideoPlayer`、`VideoSkin`，其 CSS 由 `public/vendor/videojs/react-10.8.0/skin.css` 提供。它不能从 `src` 直接 import：样式表用的是 Cascade Layers，而 Tailwind 3 遇到裸 `@layer base` 块会直接中断构建。`node scripts/vendor-assets.mjs` 从锁定版本复制该文件，副本一旦漂移，测试就会失败。
 - 播放器用 `next/dynamic`、`ssr: false` 加载：它的布局 hook 需要 DOM，而 `mpegts.js` 在模块作用域读 `window`。
 - **只有 `.flv` 走 `mpegts.js`**：浏览器不能原生播放 FLV，因此由 mpegts.js 接手同一个 `<video>` 元素（此时播放器拿不到 `src`，元素归 demuxer 所有），播放器读的仍是该元素抛出的媒体事件。判定只看扩展名（`getExtension(file.name) === 'flv'`），`.ts` / MPEG-TS 等格式不经过它。失败按 URL 记录，旧文件留下的结论不会盖住后来能播的流。
 - 字幕是 blob URL；`<track>` 以 URL 为 `key`，文件一换，浏览器就会重新加载字幕。

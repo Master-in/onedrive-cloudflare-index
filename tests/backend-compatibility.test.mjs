@@ -19,10 +19,12 @@ Object.assign(globalThis, { graphFixtures: { http, FakeRedis, config, site } })
 const modules = {
   axios: 'export default globalThis.graphFixtures.http', ioredis: 'export default globalThis.graphFixtures.FakeRedis',
   cors: 'export default () => (_req, _res, next) => next()',
-  'crypto-js/sha256': 'export default x => x',
 }
 registerHooks({ resolve(id, ctx, next) {
   let code = modules[id]
+  // The hasher is identity here so a fixture password reads as itself; the real implementation
+  // has its own suite (tests/sha256.test.mjs).
+  if (id.endsWith('/sha256')) code = 'export const sha256Hex = x => String(x)'
   if (id.endsWith('/api.config')) code = 'export default globalThis.graphFixtures.config; export const {driveApi, cacheControlHeader, listingCacheControlHeader, lyricsCacheControlHeader}=globalThis.graphFixtures.config'
   if (id.endsWith('/site.config')) code = 'export default globalThis.graphFixtures.site'
   if (code) return { url: 'data:text/javascript,' + encodeURIComponent(code), shortCircuit: true }

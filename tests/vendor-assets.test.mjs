@@ -23,9 +23,9 @@ const at = (rel) => fileURLToPath(new URL('../' + rel, import.meta.url))
 const digest = (rel) => createHash('sha256').update(readFileSync(at(rel))).digest('hex')
 
 const PKG_CSS = 'node_modules/@videojs/react/dist/default/presets/video/skin.css'
-const VENDOR_CSS = 'public/vendor/videojs/react-10.8.0/skin.css'
+const VENDOR_CSS = 'public/vendor/videojs/react-10.10.0/skin.css'
 const PKG_LICENSE = 'node_modules/@videojs/react/LICENSE'
-const VENDOR_LICENSE = 'public/vendor/videojs/react-10.8.0/LICENSE'
+const VENDOR_LICENSE = 'public/vendor/videojs/react-10.10.0/LICENSE'
 
 test('the vendored stylesheet is the pinned package file, byte for byte', () => {
   assert.ok(existsSync(at(VENDOR_CSS)), 'expected ' + VENDOR_CSS + ' to be checked in')
@@ -70,7 +70,7 @@ test('the page links the vendored file from our own origin', () => {
   const source = readFileSync(at('src/components/previews/VideoPreview.tsx'), 'utf8')
   const href = source.match(/const SKIN_HREF = '([^']+)'/)?.[1]
   assert.ok(href, 'expected VideoPreview to declare the stylesheet href')
-  assert.equal(href, '/vendor/videojs/react-10.8.0/skin.css')
+  assert.equal(href, '/vendor/videojs/react-10.10.0/skin.css')
   assert.ok(href.startsWith('/vendor/'), 'the stylesheet must not come from a third-party CDN')
 
   const headers = readFileSync(at('public/_headers'), 'utf8')

@@ -3,7 +3,7 @@ import { useTranslation } from 'next-i18next'
 import { Description, Dialog, DialogBackdrop, DialogPanel, DialogTitle } from '@headlessui/react'
 import { FontAwesomeIcon } from '@fortawesome/react-fontawesome'
 import { faCheck, faCopy } from '@fortawesome/free-solid-svg-icons'
-import { useClipboard } from 'use-clipboard-copy'
+import { useCopyToClipboard } from '../utils/useCopyToClipboard'
 import { getBaseUrl } from '../utils/getBaseUrl'
 import { getStoredToken } from '../utils/protectedRouteHandler'
 import { getReadablePath } from '../utils/getReadablePath'
@@ -12,7 +12,7 @@ import styles from './FileBrowser.module.css'
 
 function LinkContainer({ title, value }: { title: string; value: string }) {
   const { t } = useTranslation()
-  const clipboard = useClipboard({ copiedTimeout: 1200 })
+  const clipboard = useCopyToClipboard(1200)
   return (
     <div>
       <h4 className="mt-3 mb-1 text-sm font-semibold">{title}</h4>
