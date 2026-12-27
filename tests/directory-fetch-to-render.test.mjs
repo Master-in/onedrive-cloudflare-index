@@ -186,11 +186,15 @@ test('a Redis outage reaches the visitor as a server fault, never as a 404 or ra
 
   const { error } = await throughFetcher(res)
   const classified = classifyDirectoryError(error)
-  assert.equal(classified.kind, 'server')
+  // storage-unavailable is a setup state now: the deployment is pointing at a Redis it cannot reach,
+  // and retrying the same request cannot fix that. It is reported as setup so the UI sends the
+  // visitor to the checklist instead of offering a retry.
+  assert.equal(classified.kind, 'setup')
   assert.equal(classified.status, 503)
-  assert.equal(classified.retryable, true)
+  assert.equal(classified.retryable, false)
+  assert.equal(classified.apiCode, 'storage-unavailable')
   const html = renderFor(classified)
-  assert.match(html, /data-error-kind="server"/)
+  assert.match(html, /data-error-kind="setup"/)
   assertCleanSurface(html, 'a storage outage')
 })
 
@@ -203,7 +207,10 @@ test('a missing REDIS_URL is the setup state, not a directory fault', async () =
   assert.equal(res.body.code, 'setup-incomplete')
   const { error } = await throughFetcher(res)
   const classified = classifyDirectoryError(error)
-  assert.equal(classified.kind, 'server', 'a missing configuration is a server-side problem')
+  // setup, not server: the code separates "this deployment is missing REDIS_URL" from a genuine
+  // upstream fault, which is what lets the UI offer the setup guide instead of a pointless retry.
+  assert.equal(classified.kind, 'setup', 'a missing configuration is the setup state')
+  assert.equal(classified.retryable, false)
   assertCleanSurface(renderFor(classified), 'a setup fault')
 })
 

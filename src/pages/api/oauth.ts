@@ -1,7 +1,7 @@
 import { createHash, randomBytes } from 'crypto'
 import type { NextApiRequest, NextApiResponse } from 'next'
 import apiConfig from '../../../config/api.config'
-import { sendFailure } from '../../utils/apiErrors'
+import { DataPlaneError, failure, sendFailure } from '../../utils/apiErrors'
 import { requestTokens, storeOwnerTokens } from '../../utils/graphOAuth'
 
 const cookieName = 'od-oauth-flow'
@@ -73,9 +73,30 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
       code_verifier: verifier,
     })
     if (!tokens) return res.status(400).end()
-    if (!(await storeOwnerTokens(tokens))) return res.status(403).end()
+    // storeOwnerTokens returns false for exactly one reason: the account that authorised is not the
+    // configured owner. Saying so turns a dead end into an actionable message, and it is the failure
+    // people actually hit after pasting the wrong userPrincipalName.
+    if (!(await storeOwnerTokens(tokens))) {
+      return res.status(403).json({
+        error:
+          'The Microsoft account that authorised does not match NEXT_PUBLIC_USER_PRINCIPLE_NAME. Sign in with the owner account, or fix that variable and redeploy.',
+        code: 'owner-mismatch',
+      })
+    }
     return res.status(204).end()
-  } catch {
-    return res.status(400).json({ error: 'Could not complete setup. Check the app, owner and storage settings.' })
+  } catch (error) {
+    // requestTokens raises setup-incomplete when app credentials are absent, and the token store
+    // raises storage-unavailable when REDIS_URL is absent or unreachable. Both are deployment states
+    // with their own message; only a genuinely unexpected throw stays generic.
+    if (error instanceof DataPlaneError) {
+      const preset = failure(error.code)
+      return res.status(preset.status).json({ error: preset.error, code: preset.code })
+    }
+    return res
+      .status(400)
+      .json({
+        error: 'Could not complete the token exchange with Microsoft. Check the app registration and try again.',
+        code: 'token-exchange-failed',
+      })
   }
 }

@@ -15,6 +15,12 @@ const COPY: Record<DirectoryError['kind'], { icon: IconDefinition; title: string
   // Reuses an existing, already-translated string: this case is a deployment or
   // connectivity problem, not a missing folder.
   network: { icon: faWifi, title: 'Could not reach the server. Check the deployment and try again.' },
+  // A populated deployment that never finished setup. The copy must name the kind of problem, not
+  // the folder, because that is what the visitor has to act on.
+  setup: {
+    icon: faTriangleExclamation,
+    title: 'This site has not finished being set up. Open the setup guide to see what is missing.',
+  },
   unknown: { icon: faTriangleExclamation, title: "The server couldn't load this folder." },
   unauthorized: { icon: faTriangleExclamation, title: "The server couldn't load this folder." },
   forbidden: { icon: faTriangleExclamation, title: "The server couldn't load this folder." },
@@ -41,6 +47,13 @@ export default function DirectoryErrorState({ error, onRetry }: { error: Directo
         <button type="button" className={styles.button} onClick={onRetry}>
           {t('Try again')}
         </button>
+      )}
+      {/* The actionable control for an unconfigured deployment: not a retry (retrying changes
+          nothing) and not Home (which lands right back here). */}
+      {error.kind === 'setup' && (
+        <Link href="/onedrive-vercel-index-oauth/step-1" className={styles.button}>
+          {t('Open setup guide')}
+        </Link>
       )}
       <Link href="/" className={styles.button}>
         {t('Home')}

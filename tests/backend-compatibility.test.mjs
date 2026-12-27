@@ -144,8 +144,16 @@ test('setup uses PKCE/state, verifies the exact grant owner, and never serialize
     assert.equal((await call(oauth,{}, {},{redirectUrl:'http://localhost/?code=fixture&state=wrong'},cookies)).code,400); assert.equal(calls.length,before)
     replies.push({expires_in:3600,access_token:'access-fixture',refresh_token:'refresh-fixture'}, {userPrincipalName:owner})
     const completed=await call(oauth,{}, {},{redirectUrl:'http://localhost/?code=fixture&state='+state},cookies)
-    assert.equal(calls.length,before+2); assert.equal(calls[before][2].get('code_verifier'),stamp.split('.')[1]); assert.equal(completed.body,undefined)
+    assert.equal(calls.length,before+2); assert.equal(calls[before][2].get('code_verifier'),stamp.split('.')[1])
     assert.equal(completed.code,owner.startsWith('other')?403:204); assert.equal(counters.writes,owner.startsWith('other')?0:1)
+    if (owner.startsWith('other')) {
+      // A rejected owner names its reason so the wizard can explain it: the account authorised with
+      // the wrong identity, not a generic failure.
+      assert.equal(completed.body.code,'owner-mismatch')
+    } else {
+      // A successful exchange is 204 with no body, as before.
+      assert.equal(completed.body,undefined)
+    }
   }
 })
 

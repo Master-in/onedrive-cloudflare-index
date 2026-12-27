@@ -20,7 +20,16 @@ export async function fetcher([url, token]: [url: string, token?: string]): Prom
     // err.response.status unconditionally and threw a TypeError instead, which made
     // an offline blip indistinguishable from a server fault downstream.
     if (!err?.response) throw { status: undefined, message: undefined, code: err?.code, request: err?.request }
-    throw { status: err.response.status, message: err.response.data }
+    // The data plane answers failures as { code, error } and src/utils/apiErrors.ts documents that
+    // code as a stable contract clients may branch on. Carry it up so a caller can tell
+    // "setup-incomplete" (a deployment problem the visitor can fix by following the wizard) from a
+    // generic 5xx, instead of guessing from the status code alone.
+    const body = err.response.data
+    throw {
+      status: err.response.status,
+      message: body,
+      apiCode: typeof body?.code === 'string' ? body.code : undefined,
+    }
   }
 }
 

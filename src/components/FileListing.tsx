@@ -93,14 +93,20 @@ const FileListing: FC<{ query?: ParsedUrlQuery }> = ({ query }) => {
   const { data, error, size, setSize, mutate } = useProtectedSWRInfinite(path)
 
   useEffect(() => {
-    if (error?.status === 403) void router.push('/onedrive-vercel-index-oauth/step-1')
+    // 403: no token yet. setup: the deployment itself is incomplete (missing secret or REDIS_URL).
+    // Both mean the visitor has to go through the setup guide, and the second one used to stall on
+    // a generic error page because it answers 503 rather than 403.
+    const setupNeeded =
+      error?.status === 403 || error?.apiCode === 'setup-incomplete' || error?.apiCode === 'storage-unavailable'
+    if (setupNeeded) void router.push('/onedrive-vercel-index-oauth/step-1')
   }, [error, router])
 
   if (error) {
     const directoryError = classifyDirectoryError(error)
 
-    // 403 means the user has not completed initial setup, redirect to OAuth page
-    if (directoryError.kind === 'forbidden') {
+    // Not authorised yet (403), or a deployment that is not configured (setup). Both redirect to
+    // the setup guide; rendering an error page first would only flash before the navigation.
+    if (directoryError.kind === 'forbidden' || directoryError.kind === 'setup') {
       return <div />
     }
 

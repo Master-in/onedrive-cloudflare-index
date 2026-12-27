@@ -1,10 +1,17 @@
 // Public settings only. The confidential app's MS_CLIENT_SECRET is read exclusively by the server.
 module.exports = {
-  // App registration id. NEXT_PUBLIC_MS_CLIENT_ID still wins; the literal fallback is the deployment's
-  // own registration carried over from the Master-in/Onedrive history, so it keeps working unconfigured.
-  clientId: process.env.NEXT_PUBLIC_MS_CLIENT_ID || '8f8b513a-20d5-4149-a4b3-8c2d58554f6d',
+  // App registration id. No fallback on purpose.
+  //
+  // It used to default to the original author's registration, which made an unconfigured deployment
+  // *look* configured: every `!apiConfig.clientId` guard passed, so a visitor who set a client secret
+  // but forgot the id was sent to Microsoft with someone else's app id and got an `invalid_client`
+  // that reads like a problem with their tenant. Empty is the honest value - the setup checks in
+  // src/utils/configHealth.ts and the 503 `setup-incomplete` path both key off it.
+  clientId: process.env.NEXT_PUBLIC_MS_CLIENT_ID || '',
   obfuscatedClientSecret: '',
-  redirectUri: process.env.NEXT_PUBLIC_MS_REDIRECT_URI || 'http://localhost',
+  // Same reasoning: `http://localhost` was a fallback that silently disabled the origin check in
+  // src/pages/api/oauth.ts, because the callback could never match a real deployment.
+  redirectUri: process.env.NEXT_PUBLIC_MS_REDIRECT_URI || '',
   authApi: `https://login.microsoftonline.com/${encodeURIComponent(process.env.NEXT_PUBLIC_MS_TENANT_ID || 'common')}/oauth2/v2.0/token`,
   driveApi: 'https://graph.microsoft.com/v1.0/me/drive',
   scope: 'User.Read Files.Read offline_access',

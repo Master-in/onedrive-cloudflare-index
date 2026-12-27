@@ -6,12 +6,58 @@ import { serverSideTranslations } from '../../utils/i18nServer'
 
 import siteConfig from '../../../config/site.config'
 import apiConfig from '../../../config/api.config'
+import { configHealth, type ConfigHealth, type HealthItem } from '../../utils/configHealth'
 import Navbar from '../../components/Navbar'
 import Footer from '../../components/Footer'
 import { FontAwesomeIcon } from '@fortawesome/react-fontawesome'
 import { faArrowRight, faExclamationCircle, faExclamationTriangle } from '@fortawesome/free-solid-svg-icons'
 
-export default function OAuthStep1() {
+/**
+ * One row per required variable, marked with its state and where it belongs.
+ *
+ * The build/runtime distinction is the part people get wrong: a NEXT_PUBLIC_* value set only at
+ * runtime leaves the built bundle empty, and the only cure is a rebuild. Naming that here, next to
+ * the missing variable, is the whole point of this block.
+ */
+function DeploymentChecklist({ health }: { health: ConfigHealth }) {
+  const { t } = useTranslation()
+  const mark = (item: HealthItem) => (item.state === 'ok' ? '✅' : item.state === 'invalid' ? '⚠️' : '❌')
+
+  return (
+    <div className="my-4">
+      <p className={'py-1 text-sm font-medium ' + (health.ready ? 'text-green-500' : 'text-red-400')}>
+        <FontAwesomeIcon icon={health.ready ? faExclamationCircle : faExclamationCircle} className="mr-1" />
+        {health.ready
+          ? t('All required settings are present. Continue to authorise.')
+          : t('Some required settings are missing. Fix them before authorising, or the next step will fail.')}
+      </p>
+      <ul className="my-2 space-y-1">
+        {health.items.map(item => (
+          <li key={item.variable} className="flex flex-wrap items-baseline gap-x-2 text-sm">
+            <span aria-hidden>{mark(item)}</span>
+            <code className="font-mono text-[0.8rem] font-medium">{item.variable}</code>
+            <span className="text-xs opacity-70">[{item.scope === 'build' ? t('build') : t('runtime')}]</span>
+            {item.state !== 'ok' && (
+              <span className="text-xs text-red-400">
+                {item.state === 'invalid' ? t('must be an absolute http(s) URL') : t('not set - see the label below')}
+              </span>
+            )}
+            <span className="w-full text-xs opacity-60">{item.label}</span>
+          </li>
+        ))}
+      </ul>
+      {!health.ready && (
+        <p className="py-1 text-xs opacity-70">
+          {t(
+            'Build variables are inlined when the site is compiled, so after changing one the site must be rebuilt. Runtime secrets take effect on the next request.'
+          )}
+        </p>
+      )}
+    </div>
+  )
+}
+
+export default function OAuthStep1({ health }: { health: ConfigHealth }) {
   const router = useRouter()
 
   const { t } = useTranslation()
@@ -36,7 +82,7 @@ export default function OAuthStep1() {
             <p className="py-1 text-sm font-medium text-yellow-400">
               <Trans>
                 <FontAwesomeIcon icon={faExclamationTriangle} className="mr-1" /> If you have not specified a REDIS_URL
-                inside your Vercel env variable, go initialise one at{' '}
+                in the environment variables of this deployment, go initialise one at{' '}
                 <a href="https://upstash.com/" target="_blank" rel="noopener noreferrer" className="underline">
                   Upstash
                 </a>
@@ -47,7 +93,7 @@ export default function OAuthStep1() {
                   rel="noopener noreferrer"
                   className="underline"
                 >
-                  Vercel Integration - Upstash
+                  Upstash Redis - getting started
                 </a>
                 .
               </Trans>
@@ -63,14 +109,11 @@ export default function OAuthStep1() {
               </Trans>
             </p>
 
-            {!apiConfig.clientId && (
-              <p className="py-1 text-sm font-medium text-red-400">
-                <FontAwesomeIcon icon={faExclamationCircle} className="mr-1" />
-                {t(
-                  'No app ID is configured yet. Set NEXT_PUBLIC_MS_CLIENT_ID and MS_CLIENT_SECRET, redeploy, then restart this setup.'
-                )}
-              </p>
-            )}
+            {/* The full checklist, not just the client id. A missing secret or REDIS_URL used to go
+                unnoticed here and only surfaced as an ambiguous failure after Microsoft had already
+                handed back a code, which reads like an app-registration problem rather than a
+                deployment one. */}
+            <DeploymentChecklist health={health} />
 
             <div className="my-4 overflow-x-auto">
               <table className="min-w-full table-auto">
@@ -167,6 +210,9 @@ export default function OAuthStep1() {
 export async function getServerSideProps({ locale }) {
   return {
     props: {
+      // Computed per request on the server, so it reflects the deployed environment rather than
+      // whatever the browser happens to hold.
+      health: configHealth(),
       ...(await serverSideTranslations(locale, ['common'])),
     },
   }
