@@ -41,7 +41,7 @@ export default function OAuthStep2({ effectiveRedirectUri }: { effectiveRedirect
     setSubmitting(true)
     const outcome = await submitRedirectUrl(redirectedUrl.trim())
     if (outcome.ok) {
-      router.push('/onedrive-vercel-index-oauth/step-3?status=done')
+      router.push('/onedrive-cloudflare-index-oauth/step-3?status=done')
       return
     }
     setSubmitting(false)
@@ -67,7 +67,9 @@ export default function OAuthStep2({ effectiveRedirectUri }: { effectiveRedirect
                 priority
               />
             </div>
-            <h1 className="mb-4 text-center text-2xl font-bold">{t('Welcome to your new onedrive-vercel-index 🎉')}</h1>
+            <h1 className="mb-4 text-center text-2xl font-bold">
+              {t('Welcome to your new onedrive-cloudflare-index 🎉')}
+            </h1>
 
             <h3 className="mt-4 mb-2 text-lg font-medium">{t('Step 2/3: Authorise with Microsoft')}</h3>
 

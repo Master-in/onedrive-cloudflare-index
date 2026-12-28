@@ -48,7 +48,8 @@ function DeploymentChecklist({ health }: { health: ConfigHealth }) {
             {item.state === 'auto' && (
               <span className="text-xs opacity-60">{t('derived from the request host - leave unset')}</span>
             )}
-            <span className="w-full text-xs opacity-60">{item.label}</span>
+            {/* label is the English source text, so t() translates it like every other key. */}
+            <span className="w-full text-xs opacity-60">{t(item.label)}</span>
           </li>
         ))}
       </ul>
@@ -87,7 +88,9 @@ export default function OAuthStep1({
             <div className="mx-auto w-52">
               <Image src="/images/fabulous-fireworks.png" width={912} height={912} alt="fabulous fireworks" priority />
             </div>
-            <h1 className="mb-4 text-center text-2xl font-bold">{t('Welcome to your new onedrive-vercel-index 🎉')}</h1>
+            <h1 className="mb-4 text-center text-2xl font-bold">
+              {t('Welcome to your new onedrive-cloudflare-index 🎉')}
+            </h1>
 
             <h3 className="mt-4 mb-2 text-lg font-medium">{t('Step 1/3: Preparations')}</h3>
 
@@ -117,7 +120,7 @@ export default function OAuthStep1({
                 <code className="font-mono text-sm underline decoration-pink-600 decoration-wavy">access_token</code> or{' '}
                 <code className="font-mono text-sm underline decoration-green-600 decoration-wavy">refresh_token</code>{' '}
                 is present on this deployed instance. Check the following configurations before proceeding with
-                authorising onedrive-vercel-index with your own Microsoft account.
+                authorising onedrive-cloudflare-index with your own Microsoft account.
               </Trans>
             </p>
 
@@ -209,7 +212,7 @@ export default function OAuthStep1({
               <button
                 className="mi-button mi-primary ml-auto"
                 onClick={() => {
-                  router.push('/onedrive-vercel-index-oauth/step-2')
+                  router.push('/onedrive-cloudflare-index-oauth/step-2')
                 }}
               >
                 <span>{t('Proceed to OAuth')}</span> <FontAwesomeIcon icon={faArrowRight} />

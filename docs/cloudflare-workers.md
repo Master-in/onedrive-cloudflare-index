@@ -310,7 +310,7 @@ Practical consequences:
   `WORKER_SELF_REFERENCE` binding until the config is updated — the same 10143, one deploy later.
 
 The repository directory, the npm package name and the OAuth routes keep their original names. Only the two
-Worker identity fields are `onedrive`; `/onedrive-vercel-index-oauth/step-1` is unchanged.
+Worker identity fields are `onedrive`; `/onedrive-cloudflare-index-oauth/step-1` is unchanged.
 
 ## How the build ran here
 
@@ -434,7 +434,7 @@ load or about the R2/DO paths.
 | `/api/`, `/api/raw/`, `/api/name/test/`, `/api/thumbnail/` | **503** | `setup-incomplete` — no `MS_CLIENT_SECRET`/`REDIS_URL` in this run. Expected, see below |
 | `/api/search/` | 200 | needs no credentials |
 | `/api/item/` | 400 | missing params, route reachable |
-| `/onedrive-vercel-index-oauth/step-1/` | 200 `text/html` | authorisation wizard renders |
+| `/onedrive-cloudflare-index-oauth/step-1/` | 200 `text/html` | authorisation wizard renders |
 | `/some-folder/` | 200 `text/html` | catch-all route `src/pages/[...path].tsx` works |
 | `/404` | 404 `text/html` | error page |
 
@@ -481,7 +481,7 @@ produces a bundle that talks to the wrong app registration. That is the reason W
 
 1. **Entra first.** In the app registration add the Worker's callback URL `https://<worker-host>/api/oauth`
    as a redirect URI and keep the SPA/web platform settings intact. The in-app wizard at
-   `/onedrive-vercel-index-oauth/step-1` is unchanged by this migration and still writes tokens to Redis.
+   `/onedrive-cloudflare-index-oauth/step-1` is unchanged by this migration and still writes tokens to Redis.
    `config/api.config.js` defaults the redirect to `http://localhost`, so `NEXT_PUBLIC_MS_REDIRECT_URI`
    must be set to the deployed URL.
 2. **Create the Worker.** Workers & Pages → Create → Workers → **Import a repository**, authorise, pick the
@@ -514,7 +514,7 @@ produces a bundle that talks to the wrong app registration. That is the reason W
    on the self-reference, with the log's name-override warning as its lead-up. Bundle size is not what the
    recorded runs failed on.
 7. **Smoke test, in this order.** `/api` returns a listing (proves Graph + Redis), `/de` and `/zh-CN` return
-   translated pages, then `/onedrive-vercel-index-oauth/step-1` completes a full authorisation round trip.
+   translated pages, then `/onedrive-cloudflare-index-oauth/step-1` completes a full authorisation round trip.
    The OAuth path keeps its original name — only the Worker identity is `onedrive`.
    `/_next/image` is expected to fail until image optimisation is configured — see below.
 8. **Custom domain.** Settings → Domains & Routes. Adding the route changes the callback URL, so update Entra

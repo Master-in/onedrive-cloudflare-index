@@ -13,7 +13,7 @@ export async function getServerSideProps({ locale }) {
   // also what a bookmark or a shared link benefits from. The full check runs on the guide itself,
   // so a deployment that is mid-setup still gets the checklist there.
   if (!configHealth().ready) {
-    return { redirect: { destination: '/onedrive-vercel-index-oauth/step-1', permanent: false } }
+    return { redirect: { destination: '/onedrive-cloudflare-index-oauth/step-1', permanent: false } }
   }
   return { props: { ...(await serverSideTranslations(locale, ['common'])) } }
 }

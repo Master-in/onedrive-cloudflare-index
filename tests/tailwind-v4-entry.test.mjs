@@ -75,7 +75,7 @@ test('buttons keep the pointer cursor v3 preflight gave them', () => {
 })
 
 test('the setup page asks for the v3 ring width, not the v4 default', () => {
-  const page = read('src/pages/onedrive-vercel-index-oauth/step-2.tsx')
+  const page = read('src/pages/onedrive-cloudflare-index-oauth/step-2.tsx')
   assert.match(page, /focus:ring-3/, 'v4 ring is 1px; the setup field keeps the 3px focus ring')
   assert.doesNotMatch(page, /\bfocus:ring\b(?!-)/, 'the 1px v4 default would narrow the focus ring')
 })

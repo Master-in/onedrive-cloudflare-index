@@ -153,7 +153,7 @@ Offline checks (`tests/backend-compatibility.test.mjs`): 302 with `code_challeng
 
 ### The wizard itself
 
-`/onedrive-vercel-index-oauth/step-1` lists what the deployment is configured with (never the secret), `step-2` is the working path, and `step-3` reports the result. The installer:
+`/onedrive-cloudflare-index-oauth/step-1` lists what the deployment is configured with (never the secret), `step-2` is the working path, and `step-3` reports the result. The installer:
 
 1. reads the configuration table — `CLIENT_ID`, `OWNER`, `REDIRECT_URI`, the tenant token endpoint, the Graph base URL and the scope. `CLIENT_SECRET` shows only "server-side only", and `OWNER` shows `NEXT_PUBLIC_USER_PRINCIPLE_NAME`;
 2. opens the `/api/oauth` link, which sets the flow cookie and redirects to Microsoft. The browser leaves the site, so the wizard tab stays open and the operator pastes the address the browser was redirected to;

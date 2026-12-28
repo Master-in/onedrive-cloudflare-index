@@ -1,6 +1,6 @@
 <div align="center">
-  <img src="./public/header.png" alt="onedrive-vercel-index" />
-  <h3><a href="https://drive.swo.moe">onedrive-vercel-index</a></h3>
+  <img src="./public/header.png" alt="onedrive-cloudflare-index" />
+  <h3><a href="https://drive.swo.moe">onedrive-cloudflare-index</a></h3>
   <p><a href="https://ovi.swo.moe/docs/getting-started">快速开始</a> · <a href="https://ovi.swo.moe/blog/whats-new">更新日志</a></p>
   <p><em>OneDrive 公开目录索引 —— Next.js 16、Video.js 10 播放器，以及 Cloudflare Workers 部署目标</em></p>
 
@@ -14,7 +14,7 @@
 
 ## 一句话说明
 
-用 onedrive-vercel-index，把自己 OneDrive 里的文件展示、分享、预览并下载出来：
+用 onedrive-cloudflare-index，把自己 OneDrive 里的文件展示、分享、预览并下载出来：
 
 - 托管完全免费 💸
 - 快 ⚡ 且响应灵敏 💦
@@ -55,7 +55,7 @@ React 已从 `18.2.0` 升到 `19.3.1`：`react`、`react-dom`、`react-test-rend
 > **部署本分支之前：** 它使用自己的 Microsoft Entra 应用注册，不复用历史上那个共享注册。请先设置
 > `NEXT_PUBLIC_MS_CLIENT_ID`、`NEXT_PUBLIC_MS_REDIRECT_URI`、`NEXT_PUBLIC_USER_PRINCIPLE_NAME`、
 > `MS_CLIENT_SECRET`（仅服务端，绝不要写成 `NEXT_PUBLIC_*`）和 `REDIS_URL`，然后在
-> `/onedrive-vercel-index-oauth/step-1` 走完站内授权向导。
+> `/onedrive-cloudflare-index-oauth/step-1` 走完站内授权向导。
 >
 > 客户端密钥只在服务端读取；`config/api.config.js` 里的 `obfuscatedClientSecret` 字段还在，但已经是空字符串，没有代码读它。
 >

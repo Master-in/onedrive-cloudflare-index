@@ -51,7 +51,7 @@ export default function DirectoryErrorState({ error, onRetry }: { error: Directo
       {/* The actionable control for an unconfigured deployment: not a retry (retrying changes
           nothing) and not Home (which lands right back here). */}
       {error.kind === 'setup' && (
-        <Link href="/onedrive-vercel-index-oauth/step-1" className={styles.button}>
+        <Link href="/onedrive-cloudflare-index-oauth/step-1" className={styles.button}>
           {t('Open setup guide')}
         </Link>
       )}

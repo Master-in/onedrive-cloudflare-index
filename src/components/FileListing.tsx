@@ -98,7 +98,7 @@ const FileListing: FC<{ query?: ParsedUrlQuery }> = ({ query }) => {
     // a generic error page because it answers 503 rather than 403.
     const setupNeeded =
       error?.status === 403 || error?.apiCode === 'setup-incomplete' || error?.apiCode === 'storage-unavailable'
-    if (setupNeeded) void router.push('/onedrive-vercel-index-oauth/step-1')
+    if (setupNeeded) void router.push('/onedrive-cloudflare-index-oauth/step-1')
   }, [error, router])
 
   if (error) {

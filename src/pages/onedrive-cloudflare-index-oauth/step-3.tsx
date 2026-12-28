@@ -35,7 +35,9 @@ export default function OAuthStep3({ completed }: { completed: boolean }) {
                 priority
               />
             </div>
-            <h1 className="mb-4 text-center text-2xl font-bold">{t('Welcome to your new onedrive-vercel-index 🎉')}</h1>
+            <h1 className="mb-4 text-center text-2xl font-bold">
+              {t('Welcome to your new onedrive-cloudflare-index 🎉')}
+            </h1>
 
             <h3 className="mt-4 mb-2 text-lg font-medium">{t('Step 3/3: Setup complete')}</h3>
 
@@ -70,7 +72,7 @@ export default function OAuthStep3({ completed }: { completed: boolean }) {
                 <div className="mt-6 mb-2 text-right">
                   <button
                     className="mi-button mi-primary ml-auto"
-                    onClick={() => router.push('/onedrive-vercel-index-oauth/step-2')}
+                    onClick={() => router.push('/onedrive-cloudflare-index-oauth/step-2')}
                   >
                     <FontAwesomeIcon icon={faArrowLeft} /> <span>{t('Restart')}</span>
                   </button>
