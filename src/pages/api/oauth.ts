@@ -2,6 +2,7 @@ import { createHash, randomBytes } from 'crypto'
 import type { NextApiRequest, NextApiResponse } from 'next'
 import apiConfig from '../../../config/api.config'
 import { DataPlaneError, failure, sendFailure } from '../../utils/apiErrors'
+import { resolveRedirectUri } from '../../utils/redirectUri'
 import { requestTokens, storeOwnerTokens } from '../../utils/graphOAuth'
 
 const cookieName = 'od-oauth-flow'
@@ -29,6 +30,11 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
   if (!apiConfig.clientId || !process.env.MS_CLIENT_SECRET || !process.env.NEXT_PUBLIC_USER_PRINCIPLE_NAME) {
     return sendFailure(res, 'setup-incomplete')
   }
+  // One value for both halves of the flow: the authorisation request and the callback check. Deriving
+  // it here from the request keeps them equal by construction, which is what the old comparison
+  // between two independently configured values got wrong.
+  const redirect = resolveRedirectUri(req.headers, apiConfig.redirectUri)
+  if (!redirect) return sendFailure(res, 'setup-incomplete')
   if (req.method === 'GET') {
     const state = randomBytes(24).toString('hex')
     const verifier = randomBytes(32).toString('base64url')
@@ -37,7 +43,7 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
     const url = new URL(apiConfig.authApi.replace(/\/token$/, '/authorize'))
     url.search = new URLSearchParams({
       client_id: apiConfig.clientId,
-      redirect_uri: apiConfig.redirectUri,
+      redirect_uri: redirect,
       response_type: 'code',
       response_mode: 'query',
       scope: apiConfig.scope,
@@ -56,7 +62,7 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
   if (!state || !verifier || typeof req.body?.redirectUrl !== 'string') return res.status(400).end()
   try {
     const callback = new URL(req.body.redirectUrl)
-    const expected = new URL(apiConfig.redirectUri)
+    const expected = new URL(redirect)
     if (
       callback.origin !== expected.origin ||
       callback.pathname !== expected.pathname ||
@@ -69,7 +75,7 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
     const tokens = await requestTokens({
       grant_type: 'authorization_code',
       code: callback.searchParams.get('code')!,
-      redirect_uri: apiConfig.redirectUri,
+      redirect_uri: redirect,
       code_verifier: verifier,
     })
     if (!tokens) return res.status(400).end()
@@ -92,11 +98,9 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
       const preset = failure(error.code)
       return res.status(preset.status).json({ error: preset.error, code: preset.code })
     }
-    return res
-      .status(400)
-      .json({
-        error: 'Could not complete the token exchange with Microsoft. Check the app registration and try again.',
-        code: 'token-exchange-failed',
-      })
+    return res.status(400).json({
+      error: 'Could not complete the token exchange with Microsoft. Check the app registration and try again.',
+      code: 'token-exchange-failed',
+    })
   }
 }

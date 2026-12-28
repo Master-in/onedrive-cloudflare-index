@@ -24,7 +24,13 @@
 import apiConfig from '../../config/api.config'
 import siteConfig from '../../config/site.config'
 
-export type HealthState = 'ok' | 'missing' | 'invalid'
+/**
+ * `auto` is not a failure and not a plain ok: it means the value may be omitted because the app
+ * derives it per request (currently only the redirect URI, from the Host header). It must not count
+ * against readiness, and the checklist should say so rather than showing a red cross for a variable
+ * the operator does not need to set.
+ */
+export type HealthState = 'ok' | 'missing' | 'invalid' | 'auto'
 
 export type HealthScope = 'build' | 'runtime'
 
@@ -83,8 +89,10 @@ export function evaluateConfig(snapshot: ConfigSnapshot): ConfigHealth {
     },
     {
       variable: 'NEXT_PUBLIC_MS_REDIRECT_URI',
-      label: 'Public URL of this site, ending in /api/oauth',
-      state: !snapshot.redirectUri ? 'missing' : isAbsoluteUrl(snapshot.redirectUri) ? 'ok' : 'invalid',
+      label: 'Optional: overrides the redirect URI, which is otherwise derived from the request host',
+      // Unset is fine: api/oauth.ts derives <scheme>://<host>/api/oauth. A set value only has to be
+      // well formed - it is an explicit override for proxies or multi-host setups.
+      state: !snapshot.redirectUri ? 'auto' : isAbsoluteUrl(snapshot.redirectUri) ? 'ok' : 'invalid',
       scope: 'build',
     },
     {
@@ -107,7 +115,7 @@ export function evaluateConfig(snapshot: ConfigSnapshot): ConfigHealth {
     },
   ]
 
-  return { ready: items.every(item => item.state === 'ok'), items }
+  return { ready: items.every(item => item.state === 'ok' || item.state === 'auto'), items }
 }
 
 /**

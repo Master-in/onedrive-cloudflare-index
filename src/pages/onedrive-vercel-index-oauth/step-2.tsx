@@ -18,8 +18,9 @@ import Navbar from '../../components/Navbar'
 import Footer from '../../components/Footer'
 import { LoadingIcon } from '../../components/Loading'
 import { OAUTH_ENDPOINT, checkCallbackUrl, submitRedirectUrl } from '../../utils/oauthSetup'
+import { resolveRedirectUri } from '../../utils/redirectUri'
 
-export default function OAuthStep2() {
+export default function OAuthStep2({ effectiveRedirectUri }: { effectiveRedirectUri: string }) {
   const router = useRouter()
 
   const [redirectedUrl, setRedirectedUrl] = useState('')
@@ -28,7 +29,7 @@ export default function OAuthStep2() {
 
   const { t } = useTranslation()
 
-  const callback = checkCallbackUrl(redirectedUrl, apiConfig.redirectUri)
+  const callback = checkCallbackUrl(redirectedUrl, effectiveRedirectUri)
   const configured = Boolean(apiConfig.clientId)
 
   const finish = async () => {
@@ -124,7 +125,7 @@ export default function OAuthStep2() {
               }`}
               autoFocus
               type="text"
-              placeholder={apiConfig.redirectUri + '/?code=...'}
+              placeholder={effectiveRedirectUri + '?code=...'}
               value={redirectedUrl}
               onChange={e => {
                 setRedirectedUrl(e.target.value)
@@ -165,9 +166,12 @@ export default function OAuthStep2() {
   )
 }
 
-export async function getServerSideProps({ locale }) {
+export async function getServerSideProps({ locale, req }) {
   return {
     props: {
+      // Same derivation the server uses to start and verify the flow, so the client-side hint cannot
+      // disagree with what the server expects.
+      effectiveRedirectUri: resolveRedirectUri(req.headers, apiConfig.redirectUri),
       ...(await serverSideTranslations(locale, ['common'])),
     },
   }
