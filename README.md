@@ -151,7 +151,7 @@ pnpm run deploy         # 上传
 
 Cloudflare Workers-项目-设置-运行时变量和密钥-添加变量
 
-添加获得的`NEXT_PUBLIC_MS_CLIENT_ID`、`NEXT_PUBLIC_USER_PRINCIPLE_NAME`、`client_id`、`REDIS_URL`
+添加获得的`NEXT_PUBLIC_MS_CLIENT_ID`、`NEXT_PUBLIC_USER_PRINCIPLE_NAME`、`MS_CLIENT_SECRET`、`REDIS_URL`
 
 ![demo](./public/demo_variables.png)
 
