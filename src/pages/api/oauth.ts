@@ -1,7 +1,7 @@
 import { createHash, randomBytes } from 'crypto'
 import type { NextApiRequest, NextApiResponse } from 'next'
 import apiConfig from '../../../config/api.config'
-import { DataPlaneError, failure, sendFailure } from '../../utils/apiErrors'
+import { DataPlaneError, failure } from '../../utils/apiErrors'
 import { requestTokens, storeOwnerTokens } from '../../utils/graphOAuth'
 
 const cookieName = 'od-oauth-flow'
@@ -26,8 +26,18 @@ function flowCookie(value: string, maxAge: number): string {
 export default async function handler(req: NextApiRequest, res: NextApiResponse) {
   res.setHeader('Cache-Control', 'private, no-store')
   res.setHeader('Referrer-Policy', 'no-referrer')
-  if (!apiConfig.clientId || !process.env.MS_CLIENT_SECRET || !process.env.NEXT_PUBLIC_USER_PRINCIPLE_NAME) {
-    return sendFailure(res, 'setup-incomplete')
+  // Name the missing variables. The generic 'setup-incomplete' left the operator guessing which of
+  // three values was wrong across two dashboards; this turns it into an answer.
+  const missingConfig = [
+    !apiConfig.clientId && 'NEXT_PUBLIC_MS_CLIENT_ID',
+    !process.env.MS_CLIENT_SECRET && 'MS_CLIENT_SECRET',
+    !process.env.NEXT_PUBLIC_USER_PRINCIPLE_NAME && 'NEXT_PUBLIC_USER_PRINCIPLE_NAME',
+  ].filter((name): name is string => Boolean(name))
+  if (missingConfig.length) {
+    return res.status(503).json({
+      code: 'setup-incomplete',
+      error: `The server is missing ${missingConfig.join(', ')}. Set it (or them) in the deployment's runtime variables and redeploy.`,
+    })
   }
   if (req.method === 'GET') {
     const state = randomBytes(24).toString('hex')

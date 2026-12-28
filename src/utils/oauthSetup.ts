@@ -88,6 +88,15 @@ export async function submitRedirectUrl(redirectUrl: string, fetchImpl?: typeof 
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ redirectUrl }),
     })
+    // A 503 body now names the missing variable(s); surface that instead of the generic sentence.
+    if (response.status === 503) {
+      // A Response always has json(), but a test double may not; and a body that is not JSON must not
+      // turn a 503 into a transport failure.
+      const detail = typeof response.json === 'function' ? await response.json().catch(() => null) : null
+      const message =
+        typeof detail?.error === 'string' && detail.error ? detail.error : describeOAuthStatus(503).message
+      return { ok: false, status: 503, message }
+    }
     return describeOAuthStatus(response.status)
   } catch {
     return { ok: false, status: 0, message: 'Could not reach the server. Check the deployment and try again.' }
