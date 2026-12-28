@@ -19,7 +19,7 @@ import Footer from '../../components/Footer'
 import { LoadingIcon } from '../../components/Loading'
 import { OAUTH_ENDPOINT, checkCallbackUrl, submitRedirectUrl } from '../../utils/oauthSetup'
 
-export default function OAuthStep2() {
+export default function OAuthStep2({ configured, redirectUri }: { configured: boolean; redirectUri: string }) {
   const router = useRouter()
 
   const [redirectedUrl, setRedirectedUrl] = useState('')
@@ -28,8 +28,7 @@ export default function OAuthStep2() {
 
   const { t } = useTranslation()
 
-  const callback = checkCallbackUrl(redirectedUrl, apiConfig.redirectUri)
-  const configured = Boolean(apiConfig.clientId)
+  const callback = checkCallbackUrl(redirectedUrl, redirectUri)
 
   const finish = async () => {
     if (!callback.ok) {
@@ -126,7 +125,7 @@ export default function OAuthStep2() {
               }`}
               autoFocus
               type="text"
-              placeholder={apiConfig.redirectUri + '/?code=...'}
+              placeholder={redirectUri + '/?code=...'}
               value={redirectedUrl}
               onChange={e => {
                 setRedirectedUrl(e.target.value)
@@ -170,6 +169,13 @@ export default function OAuthStep2() {
 export async function getServerSideProps({ locale }) {
   return {
     props: {
+      // Read on the server, not in the browser. config/api.config.js is a CommonJS module and webpack
+      // leaves its `process.env.NEXT_PUBLIC_*` reads untouched, so the client bundle gets an empty
+      // value and a client-side `Boolean(apiConfig.clientId)` would always be false - the page would
+      // claim the deployment is unconfigured even when it is. The OAuth exchange runs on the server
+      // anyway, so the server's value is the authoritative one.
+      configured: Boolean(apiConfig.clientId),
+      redirectUri: apiConfig.redirectUri,
       ...(await serverSideTranslations(locale, ['common'])),
     },
   }

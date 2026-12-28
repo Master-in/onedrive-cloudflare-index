@@ -59,7 +59,21 @@ function DeploymentChecklist({ health }: { health: ConfigHealth }) {
   )
 }
 
-export default function OAuthStep1({ health }: { health: ConfigHealth }) {
+/**
+ * Values shown in the summary table. Passed from the server because config/api.config.js is CommonJS
+ * and its `process.env.NEXT_PUBLIC_*` reads are not inlined into the browser bundle - reading them in
+ * the component would render empty boxes after hydration even when the deployment is configured.
+ */
+type ServerConfig = {
+  clientId: string
+  redirectUri: string
+  userPrincipalName: string
+  authApi: string
+  driveApi: string
+  scope: string
+}
+
+export default function OAuthStep1({ health, serverConfig }: { health: ConfigHealth; serverConfig: ServerConfig }) {
   const router = useRouter()
 
   const { t } = useTranslation()
@@ -127,7 +141,7 @@ export default function OAuthStep1({ health }: { health: ConfigHealth }) {
                       CLIENT_ID
                     </td>
                     <td className="px-3 py-1 whitespace-nowrap text-gray-500 dark:text-gray-400">
-                      <code className="font-mono text-sm">{apiConfig.clientId}</code>
+                      <code className="font-mono text-sm">{serverConfig.clientId}</code>
                     </td>
                   </tr>
                   <tr className="border-y bg-white dark:border-gray-700 dark:bg-gray-900">
@@ -145,7 +159,7 @@ export default function OAuthStep1({ health }: { health: ConfigHealth }) {
                       OWNER
                     </td>
                     <td className="px-3 py-1 whitespace-nowrap text-gray-500 dark:text-gray-400">
-                      <code className="font-mono text-sm">{siteConfig.userPrincipalName}</code>
+                      <code className="font-mono text-sm">{serverConfig.userPrincipalName}</code>
                     </td>
                   </tr>
                   <tr className="border-y bg-white dark:border-gray-700 dark:bg-gray-900">
@@ -153,7 +167,7 @@ export default function OAuthStep1({ health }: { health: ConfigHealth }) {
                       REDIRECT_URI
                     </td>
                     <td className="px-3 py-1 whitespace-nowrap text-gray-500 dark:text-gray-400">
-                      <code className="font-mono text-sm">{apiConfig.redirectUri}</code>
+                      <code className="font-mono text-sm">{serverConfig.redirectUri}</code>
                     </td>
                   </tr>
                   <tr className="border-y bg-white dark:border-gray-700 dark:bg-gray-900">
@@ -161,7 +175,7 @@ export default function OAuthStep1({ health }: { health: ConfigHealth }) {
                       Auth API URL
                     </td>
                     <td className="px-3 py-1 whitespace-nowrap text-gray-500 dark:text-gray-400">
-                      <code className="font-mono text-sm">{apiConfig.authApi}</code>
+                      <code className="font-mono text-sm">{serverConfig.authApi}</code>
                     </td>
                   </tr>
                   <tr className="border-y bg-white dark:border-gray-700 dark:bg-gray-900">
@@ -169,7 +183,7 @@ export default function OAuthStep1({ health }: { health: ConfigHealth }) {
                       Drive API URL
                     </td>
                     <td className="px-3 py-1 whitespace-nowrap text-gray-500 dark:text-gray-400">
-                      <code className="font-mono text-sm">{apiConfig.driveApi}</code>
+                      <code className="font-mono text-sm">{serverConfig.driveApi}</code>
                     </td>
                   </tr>
                   <tr className="border-y bg-white dark:border-gray-700 dark:bg-gray-900">
@@ -177,7 +191,7 @@ export default function OAuthStep1({ health }: { health: ConfigHealth }) {
                       API Scope
                     </td>
                     <td className="px-3 py-1 whitespace-nowrap text-gray-500 dark:text-gray-400">
-                      <code className="font-mono text-sm">{apiConfig.scope}</code>
+                      <code className="font-mono text-sm">{serverConfig.scope}</code>
                     </td>
                   </tr>
                 </tbody>
@@ -217,6 +231,14 @@ export async function getServerSideProps({ locale }) {
       // Computed per request on the server, so it reflects the deployed environment rather than
       // whatever the browser happens to hold.
       health: configHealth(),
+      serverConfig: {
+        clientId: apiConfig.clientId,
+        redirectUri: apiConfig.redirectUri,
+        userPrincipalName: siteConfig.userPrincipalName,
+        authApi: apiConfig.authApi,
+        driveApi: apiConfig.driveApi,
+        scope: apiConfig.scope,
+      },
       ...(await serverSideTranslations(locale, ['common'])),
     },
   }
