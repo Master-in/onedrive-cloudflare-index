@@ -174,11 +174,9 @@
   "runtime": "रनटाइम",
   "must be an absolute http(s) URL": "एक पूर्ण http(s) URL होना चाहिए",
   "not set - see the label below": "सेट नहीं है - नीचे विवरण देखें",
-  "derived from the request host - leave unset": "अनुरोध होस्ट से स्वतः प्राप्त - खाली छोड़ा जा सकता है",
-  "could not be derived from this request": "इस अनुरोध से प्राप्त नहीं किया जा सका",
   "Application (client) ID of your Entra app registration": "आपके Entra ऐप पंजीकरण की एप्लिकेशन (क्लाइंट) ID",
-  "Optional: overrides the redirect URI, which is otherwise derived from the request host": "वैकल्पिक: रीडायरेक्ट URI को ओवरराइड करता है, जो अन्यथा अनुरोध होस्ट से प्राप्त होता है",
   "Microsoft account that owns the OneDrive being shared": "साझा किए गए OneDrive का स्वामी Microsoft खाता",
   "Client secret of the same app registration (server only)": "उसी ऐप पंजीकरण का क्लाइंट सीक्रेट (केवल सर्वर-साइड)",
-  "TCP/TLS Redis connection string for token storage": "टोकन स्टोरेज के लिए TCP/TLS Redis कनेक्शन स्ट्रिंग"
+  "TCP/TLS Redis connection string for token storage": "टोकन स्टोरेज के लिए TCP/TLS Redis कनेक्शन स्ट्रिंग",
+  "Public URL of this site, ending in /api/oauth": "इस साइट का सार्वजनिक URL, जो /api/oauth पर समाप्त होता है"
 }

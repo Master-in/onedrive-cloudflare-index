@@ -168,11 +168,9 @@
   "runtime": "runtime",
   "must be an absolute http(s) URL": "must be an absolute http(s) URL",
   "not set - see the label below": "not set - see the label below",
-  "derived from the request host - leave unset": "derived from the request host - leave unset",
-  "could not be derived from this request": "could not be derived from this request",
   "Application (client) ID of your Entra app registration": "Application (client) ID of your Entra app registration",
-  "Optional: overrides the redirect URI, which is otherwise derived from the request host": "Optional: overrides the redirect URI, which is otherwise derived from the request host",
   "Microsoft account that owns the OneDrive being shared": "Microsoft account that owns the OneDrive being shared",
   "Client secret of the same app registration (server only)": "Client secret of the same app registration (server only)",
-  "TCP/TLS Redis connection string for token storage": "TCP/TLS Redis connection string for token storage"
+  "TCP/TLS Redis connection string for token storage": "TCP/TLS Redis connection string for token storage",
+  "Public URL of this site, ending in /api/oauth": "Public URL of this site, ending in /api/oauth"
 }

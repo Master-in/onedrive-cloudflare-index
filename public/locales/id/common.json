@@ -167,11 +167,9 @@
   "runtime": "runtime",
   "must be an absolute http(s) URL": "harus berupa URL http(s) absolut",
   "not set - see the label below": "belum diatur - lihat keterangan di bawah",
-  "derived from the request host - leave unset": "diturunkan dari host permintaan - boleh dikosongkan",
-  "could not be derived from this request": "tidak dapat diturunkan dari permintaan ini",
   "Application (client) ID of your Entra app registration": "ID aplikasi (klien) pendaftaran aplikasi Entra Anda",
-  "Optional: overrides the redirect URI, which is otherwise derived from the request host": "Opsional: menimpa URI pengalihan, yang jika tidak diisi diturunkan dari host permintaan",
   "Microsoft account that owns the OneDrive being shared": "Akun Microsoft pemilik OneDrive yang dibagikan",
   "Client secret of the same app registration (server only)": "Rahasia klien dari pendaftaran aplikasi yang sama (khusus sisi server)",
-  "TCP/TLS Redis connection string for token storage": "String koneksi Redis TCP/TLS untuk penyimpanan token"
+  "TCP/TLS Redis connection string for token storage": "String koneksi Redis TCP/TLS untuk penyimpanan token",
+  "Public URL of this site, ending in /api/oauth": "URL publik situs ini, diakhiri dengan /api/oauth"
 }

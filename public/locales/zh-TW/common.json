@@ -163,11 +163,9 @@
   "runtime": "執行期",
   "must be an absolute http(s) URL": "必須是完整的 http(s) URL",
   "not set - see the label below": "未設定，見下方說明",
-  "derived from the request host - leave unset": "由請求的網域自動推導，可留空",
-  "could not be derived from this request": "無法從目前的請求推導",
   "Application (client) ID of your Entra app registration": "你的 Entra 應用程式註冊的應用程式（用戶端）ID",
-  "Optional: overrides the redirect URI, which is otherwise derived from the request host": "選填：覆寫重新導向 URI，預設由請求的網域自動推導",
   "Microsoft account that owns the OneDrive being shared": "擁有被分享 OneDrive 的 Microsoft 帳戶",
   "Client secret of the same app registration (server only)": "同一應用程式註冊的用戶端密碼（僅伺服器端）",
-  "TCP/TLS Redis connection string for token storage": "用於權杖儲存的 TCP/TLS Redis 連線字串"
+  "TCP/TLS Redis connection string for token storage": "用於權杖儲存的 TCP/TLS Redis 連線字串",
+  "Public URL of this site, ending in /api/oauth": "本網站的公開位址，以 /api/oauth 結尾"
 }

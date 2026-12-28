@@ -59,15 +59,13 @@ const FULL = {
 
 const stateOf = (health, variable) => health.items.find(i => i.variable === variable).state
 
-test('an empty deployment reports the real gaps and is not ready', () => {
+test('an empty deployment reports every variable missing and is not ready', () => {
   const health = evaluateConfig(EMPTY)
   assert.equal(health.ready, false)
   assert.equal(health.items.length, 5)
-  // The redirect URI is deliberately 'auto' even when unset: it is derived from the request, so it
-  // is not one of the things that blocks setup.
   assert.deepEqual(
     health.items.map(i => i.state),
-    ['missing', 'auto', 'missing', 'missing', 'missing']
+    ['missing', 'missing', 'missing', 'missing', 'missing']
   )
   assert.deepEqual(health.items.map(i => i.variable).sort(), [...REQUIRED].sort())
 })
@@ -106,12 +104,12 @@ test('a redirect URI that is not an absolute http(s) URL is flagged invalid, not
   assert.equal(stateOf(health, 'NEXT_PUBLIC_MS_REDIRECT_URI'), 'invalid')
 })
 
-test('an omitted redirect URI is auto and does not block readiness', () => {
-  // This is the whole point of the change: the operator does not have to set it. With everything
-  // else configured, the deployment is ready even though the redirect URI is blank.
+test('an empty redirect URI is missing rather than invalid', () => {
+  // The deployed config defaults it to http://localhost, so an empty value here means the override
+  // was explicitly blanked; "not set" is the right message, not "invalid".
   const health = evaluateConfig({ ...FULL, redirectUri: '' })
-  assert.equal(stateOf(health, 'NEXT_PUBLIC_MS_REDIRECT_URI'), 'auto')
-  assert.equal(health.ready, true)
+  assert.equal(stateOf(health, 'NEXT_PUBLIC_MS_REDIRECT_URI'), 'missing')
+  assert.equal(health.ready, false)
 })
 
 test('a redirect URI missing its host is invalid', () => {

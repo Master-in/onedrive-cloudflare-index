@@ -9,9 +9,13 @@ module.exports = {
   // src/utils/configHealth.ts and the 503 `setup-incomplete` path both key off it.
   clientId: process.env.NEXT_PUBLIC_MS_CLIENT_ID || '',
   obfuscatedClientSecret: '',
-  // Same reasoning: `http://localhost` was a fallback that silently disabled the origin check in
-  // src/pages/api/oauth.ts, because the callback could never match a real deployment.
-  redirectUri: process.env.NEXT_PUBLIC_MS_REDIRECT_URI || '',
+  // Default http://localhost is deliberate, not a placeholder. The setup wizard's flow is: start the
+  // authorisation, let Microsoft redirect the browser to http://localhost/?code=... (which does not
+  // load - expected), then paste that address into the wizard, which posts it back to
+  // /api/oauth. So the callback never has to reach this deployment, and the same redirect URI works
+  // for any host. Register http://localhost in the Entra app registration and this works unchanged.
+  // Set NEXT_PUBLIC_MS_REDIRECT_URI to a real URL to use the automatic browser redirect instead.
+  redirectUri: process.env.NEXT_PUBLIC_MS_REDIRECT_URI || 'http://localhost',
   authApi: `https://login.microsoftonline.com/${encodeURIComponent(process.env.NEXT_PUBLIC_MS_TENANT_ID || 'common')}/oauth2/v2.0/token`,
   driveApi: 'https://graph.microsoft.com/v1.0/me/drive',
   scope: 'User.Read Files.Read offline_access',

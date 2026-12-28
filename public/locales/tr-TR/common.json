@@ -168,11 +168,9 @@
   "runtime": "çalışma zamanı",
   "must be an absolute http(s) URL": "mutlak bir http(s) URL olmalıdır",
   "not set - see the label below": "ayarlanmamış - aşağıdaki açıklamaya bakın",
-  "derived from the request host - leave unset": "istek ana bilgisayarından türetilir - boş bırakılabilir",
-  "could not be derived from this request": "bu istekten türetilemedi",
   "Application (client) ID of your Entra app registration": "Entra uygulama kaydınızın uygulama (istemci) kimliği",
-  "Optional: overrides the redirect URI, which is otherwise derived from the request host": "İsteğe bağlı: aksi halde istek ana bilgisayarından türetilen yönlendirme URI'sini geçersiz kılar",
   "Microsoft account that owns the OneDrive being shared": "Paylaşılan OneDrive'ın sahibi olan Microsoft hesabı",
   "Client secret of the same app registration (server only)": "Aynı uygulama kaydının istemci gizli anahtarı (yalnızca sunucu tarafı)",
-  "TCP/TLS Redis connection string for token storage": "Belirteç depolama için TCP/TLS Redis bağlantı dizesi"
+  "TCP/TLS Redis connection string for token storage": "Belirteç depolama için TCP/TLS Redis bağlantı dizesi",
+  "Public URL of this site, ending in /api/oauth": "Bu sitenin genel URL'si, /api/oauth ile biter"
 }

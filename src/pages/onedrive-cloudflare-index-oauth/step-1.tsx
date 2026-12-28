@@ -7,7 +7,6 @@ import { serverSideTranslations } from '../../utils/i18nServer'
 import siteConfig from '../../../config/site.config'
 import apiConfig from '../../../config/api.config'
 import { configHealth, type ConfigHealth, type HealthItem } from '../../utils/configHealth'
-import { resolveRedirectUri } from '../../utils/redirectUri'
 import Navbar from '../../components/Navbar'
 import Footer from '../../components/Footer'
 import { FontAwesomeIcon } from '@fortawesome/react-fontawesome'
@@ -22,8 +21,7 @@ import { faArrowRight, faExclamationCircle, faExclamationTriangle } from '@forta
  */
 function DeploymentChecklist({ health }: { health: ConfigHealth }) {
   const { t } = useTranslation()
-  const mark = (item: HealthItem) =>
-    item.state === 'ok' ? '✅' : item.state === 'auto' ? 'ℹ️' : item.state === 'invalid' ? '⚠️' : '❌'
+  const mark = (item: HealthItem) => (item.state === 'ok' ? '✅' : item.state === 'invalid' ? '⚠️' : '❌')
 
   return (
     <div className="my-4">
@@ -45,9 +43,6 @@ function DeploymentChecklist({ health }: { health: ConfigHealth }) {
             {item.state === 'missing' && (
               <span className="text-xs text-red-400">{t('not set - see the label below')}</span>
             )}
-            {item.state === 'auto' && (
-              <span className="text-xs opacity-60">{t('derived from the request host - leave unset')}</span>
-            )}
             {/* label is the English source text, so t() translates it like every other key. */}
             <span className="w-full text-xs opacity-60">{t(item.label)}</span>
           </li>
@@ -64,13 +59,7 @@ function DeploymentChecklist({ health }: { health: ConfigHealth }) {
   )
 }
 
-export default function OAuthStep1({
-  health,
-  effectiveRedirectUri,
-}: {
-  health: ConfigHealth
-  effectiveRedirectUri: string
-}) {
+export default function OAuthStep1({ health }: { health: ConfigHealth }) {
   const router = useRouter()
 
   const { t } = useTranslation()
@@ -164,12 +153,7 @@ export default function OAuthStep1({
                       REDIRECT_URI
                     </td>
                     <td className="px-3 py-1 whitespace-nowrap text-gray-500 dark:text-gray-400">
-                      {/* The value actually used: the configured override, or the one derived from
-                          this request. Showing it lets the operator copy the exact string into Entra,
-                          which is the step no code can skip. */}
-                      <code className="font-mono text-sm">
-                        {effectiveRedirectUri || t('could not be derived from this request')}
-                      </code>
+                      <code className="font-mono text-sm">{apiConfig.redirectUri}</code>
                     </td>
                   </tr>
                   <tr className="border-y bg-white dark:border-gray-700 dark:bg-gray-900">
@@ -227,15 +211,12 @@ export default function OAuthStep1({
   )
 }
 
-export async function getServerSideProps({ locale, req }) {
+export async function getServerSideProps({ locale }) {
   return {
     props: {
       // Computed per request on the server, so it reflects the deployed environment rather than
       // whatever the browser happens to hold.
       health: configHealth(),
-      // The exact URI an authorisation would use, so the checklist can show what to register in
-      // Entra instead of making the operator reconstruct it from the domain.
-      effectiveRedirectUri: resolveRedirectUri(req.headers, apiConfig.redirectUri),
       ...(await serverSideTranslations(locale, ['common'])),
     },
   }
