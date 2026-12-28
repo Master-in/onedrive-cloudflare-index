@@ -178,5 +178,7 @@
   "Microsoft account that owns the OneDrive being shared": "साझा किए गए OneDrive का स्वामी Microsoft खाता",
   "Client secret of the same app registration (server only)": "उसी ऐप पंजीकरण का क्लाइंट सीक्रेट (केवल सर्वर-साइड)",
   "TCP/TLS Redis connection string for token storage": "टोकन स्टोरेज के लिए TCP/TLS Redis कनेक्शन स्ट्रिंग",
-  "Public URL of this site, ending in /api/oauth": "इस साइट का सार्वजनिक URL, जो /api/oauth पर समाप्त होता है"
+  "Public URL of this site, ending in /api/oauth": "इस साइट का सार्वजनिक URL, जो /api/oauth पर समाप्त होता है",
+  "Switch to dark mode": "डार्क मोड पर स्विच करें",
+  "Switch to light mode": "लाइट मोड पर स्विच करें"
 }

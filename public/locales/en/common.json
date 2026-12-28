@@ -172,5 +172,7 @@
   "Microsoft account that owns the OneDrive being shared": "Microsoft account that owns the OneDrive being shared",
   "Client secret of the same app registration (server only)": "Client secret of the same app registration (server only)",
   "TCP/TLS Redis connection string for token storage": "TCP/TLS Redis connection string for token storage",
-  "Public URL of this site, ending in /api/oauth": "Public URL of this site, ending in /api/oauth"
+  "Public URL of this site, ending in /api/oauth": "Public URL of this site, ending in /api/oauth",
+  "Switch to dark mode": "Switch to dark mode",
+  "Switch to light mode": "Switch to light mode"
 }

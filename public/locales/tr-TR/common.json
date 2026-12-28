@@ -172,5 +172,7 @@
   "Microsoft account that owns the OneDrive being shared": "Paylaşılan OneDrive'ın sahibi olan Microsoft hesabı",
   "Client secret of the same app registration (server only)": "Aynı uygulama kaydının istemci gizli anahtarı (yalnızca sunucu tarafı)",
   "TCP/TLS Redis connection string for token storage": "Belirteç depolama için TCP/TLS Redis bağlantı dizesi",
-  "Public URL of this site, ending in /api/oauth": "Bu sitenin genel URL'si, /api/oauth ile biter"
+  "Public URL of this site, ending in /api/oauth": "Bu sitenin genel URL'si, /api/oauth ile biter",
+  "Switch to dark mode": "Koyu moda geç",
+  "Switch to light mode": "Açık moda geç"
 }

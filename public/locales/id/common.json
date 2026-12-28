@@ -171,5 +171,7 @@
   "Microsoft account that owns the OneDrive being shared": "Akun Microsoft pemilik OneDrive yang dibagikan",
   "Client secret of the same app registration (server only)": "Rahasia klien dari pendaftaran aplikasi yang sama (khusus sisi server)",
   "TCP/TLS Redis connection string for token storage": "String koneksi Redis TCP/TLS untuk penyimpanan token",
-  "Public URL of this site, ending in /api/oauth": "URL publik situs ini, diakhiri dengan /api/oauth"
+  "Public URL of this site, ending in /api/oauth": "URL publik situs ini, diakhiri dengan /api/oauth",
+  "Switch to dark mode": "Beralih ke mode gelap",
+  "Switch to light mode": "Beralih ke mode terang"
 }

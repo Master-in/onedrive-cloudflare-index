@@ -15,6 +15,7 @@ import { getBrandIcon } from '../utils/brandIcon'
 import SearchModal from './SearchModal'
 import ShellDialog from './ShellDialog'
 import SwitchLang from './SwitchLang'
+import ThemeToggle from './ThemeToggle'
 import useDeviceOS from '../utils/useDeviceOS'
 
 // localStorage is the external store here. Reading it as a snapshot instead of copying
@@ -83,6 +84,7 @@ export default function Navbar() {
             <span>{t('Search ...')}</span>
             <kbd aria-hidden="true">{os === 'mac' ? '⌘ K' : 'Ctrl K'}</kbd>
           </button>
+          <ThemeToggle />
           <SwitchLang />
           {Boolean(siteConfig.links.length || siteConfig.email || tokenPresent) && (
             <Menu as="div" className="mi-popover">

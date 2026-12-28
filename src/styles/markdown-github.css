@@ -987,7 +987,7 @@
   vertical-align: middle;
 }
 
-@media (prefers-color-scheme: dark) {
+.dark {
   .markdown-body {
     /* color: #c9d1d9; */
     /* background-color: #0d1117; */

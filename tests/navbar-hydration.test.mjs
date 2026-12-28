@@ -15,17 +15,24 @@ const swc = await import('next/dist/build/swc/index.js')
 
 const stub = code => ({ url: 'data:text/javascript,' + encodeURIComponent(code), shortCircuit: true })
 const STUBS = {
-  'next/image': 'export default function Image(p){const {src,alt,width,height,priority,...r}=p;return globalThis.React.createElement("img",{src,alt,width,height,...r})}',
-  'next/link': 'export default function Link(p){const {href,children,...r}=p;return globalThis.React.createElement("a",{href:typeof href==="string"?href:"#",...r},children)}',
-  'next/router': 'export const useRouter=()=>({asPath:"/private",pathname:"/private",query:{},push(){},reload(){}});export default {useRouter}',
-  'react-i18next': 'export const useTranslation=()=>({t:(k)=>k});export const Trans=p=>p.i18nKey;export const serverSideTranslations=async()=>({})',
-  'react-hot-toast': 'const f=()=>{};export default {success:f,error:f,loading:f,dismiss:f};export const Toaster=()=>null',
+  'next/image':
+    'export default function Image(p){const {src,alt,width,height,priority,...r}=p;return globalThis.React.createElement("img",{src,alt,width,height,...r})}',
+  'next/link':
+    'export default function Link(p){const {href,children,...r}=p;return globalThis.React.createElement("a",{href:typeof href==="string"?href:"#",...r},children)}',
+  'next/router':
+    'export const useRouter=()=>({asPath:"/private",pathname:"/private",query:{},push(){},reload(){}});export default {useRouter}',
+  'react-i18next':
+    'export const useTranslation=()=>({t:(k)=>k});export const Trans=p=>p.i18nKey;export const serverSideTranslations=async()=>({})',
+  'react-hot-toast':
+    'const f=()=>{};export default {success:f,error:f,loading:f,dismiss:f};export const Toaster=()=>null',
   'react-hotkeys-hook': 'export const useHotkeys=()=>{}',
   // Headless UI v2 exposes the parts as flat exports instead of compound children.
-  '@headlessui/react': 'export const Menu=()=>null;export const MenuButton=()=>null;export const MenuItems=()=>null;export const MenuItem=()=>null;export const Dialog=()=>null;export const DialogBackdrop=()=>null;export const DialogPanel=()=>null;export const DialogTitle=()=>null;export const Description=()=>null',
+  '@headlessui/react':
+    'export const Menu=()=>null;export const MenuButton=()=>null;export const MenuItems=()=>null;export const MenuItem=()=>null;export const Dialog=()=>null;export const DialogBackdrop=()=>null;export const DialogPanel=()=>null;export const DialogTitle=()=>null;export const Description=()=>null',
   '@fortawesome/react-fontawesome': 'export const FontAwesomeIcon=()=>null',
   // Navbar now imports icon definitions instead of asking the library to resolve strings.
-  '@fortawesome/free-solid-svg-icons': 'export const faEllipsis={};export const faKey={};export const faSearch={};export const faSignOutAlt={};export const faLink={}',
+  '@fortawesome/free-solid-svg-icons':
+    'export const faEllipsis={};export const faKey={};export const faSearch={};export const faSignOutAlt={};export const faLink={};export const faMoon={};export const faSun={}',
   '@fortawesome/free-regular-svg-icons': 'export const faEnvelope={}',
   // src/utils/brandIcon.ts imports the brand definitions it maps by name; the stub has to export
   // every one of them, or the module fails to instantiate before the test can mount anything.
@@ -72,7 +79,17 @@ registerHooks({
   },
 })
 
-globalThis.__siteConfig = { protectedRoutes: ['/private'], links: [], email: '', title: 'Test', icon: '/icon.png', baseDirectory: '/Public', maxItems: 100, kvPrefix: '', userPrincipalName: 'owner@example.invalid' }
+globalThis.__siteConfig = {
+  protectedRoutes: ['/private'],
+  links: [],
+  email: '',
+  title: 'Test',
+  icon: '/icon.png',
+  baseDirectory: '/Public',
+  maxItems: 100,
+  kvPrefix: '',
+  userPrincipalName: 'owner@example.invalid',
+}
 
 const React = (await import('react')).default
 globalThis.React = React

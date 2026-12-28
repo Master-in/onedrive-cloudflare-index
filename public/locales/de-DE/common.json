@@ -172,5 +172,7 @@
   "Microsoft account that owns the OneDrive being shared": "Microsoft-Konto, dem das freigegebene OneDrive gehört",
   "Client secret of the same app registration (server only)": "Clientgeheimnis derselben App-Registrierung (nur serverseitig)",
   "TCP/TLS Redis connection string for token storage": "TCP/TLS-Redis-Verbindungszeichenfolge für den Token-Speicher",
-  "Public URL of this site, ending in /api/oauth": "Öffentliche URL dieser Website, endet auf /api/oauth"
+  "Public URL of this site, ending in /api/oauth": "Öffentliche URL dieser Website, endet auf /api/oauth",
+  "Switch to dark mode": "Zum Dunkelmodus wechseln",
+  "Switch to light mode": "Zum Hellmodus wechseln"
 }

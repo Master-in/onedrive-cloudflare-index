@@ -25,13 +25,29 @@ function fakeMediaQuery(options = {}) {
   const { matches = false, listenerApi = true } = options
   const listeners = new Set()
   const query = { matches, addCalls: 0, removeCalls: 0, wrongType: 0 }
-  const record = type => { if (type !== 'change') query.wrongType++ }
+  const record = type => {
+    if (type !== 'change') query.wrongType++
+  }
   if (listenerApi) {
-    query.addEventListener = (type, listener) => { record(type); listeners.add(listener); query.addCalls++ }
-    query.removeEventListener = (type, listener) => { record(type); listeners.delete(listener); query.removeCalls++ }
+    query.addEventListener = (type, listener) => {
+      record(type)
+      listeners.add(listener)
+      query.addCalls++
+    }
+    query.removeEventListener = (type, listener) => {
+      record(type)
+      listeners.delete(listener)
+      query.removeCalls++
+    }
   } else {
-    query.addListener = listener => { listeners.add(listener); query.addCalls++ }
-    query.removeListener = listener => { listeners.delete(listener); query.removeCalls++ }
+    query.addListener = listener => {
+      listeners.add(listener)
+      query.addCalls++
+    }
+    query.removeListener = listener => {
+      listeners.delete(listener)
+      query.removeCalls++
+    }
   }
   query.fire = next => {
     query.matches = next
@@ -67,7 +83,9 @@ test('the first client render reads the media query', async () => {
   const query = fakeMediaQuery({ matches: false })
   withWindow(query)
   let renderer
-  await act(async () => { renderer = create(React.createElement(Probe)) })
+  await act(async () => {
+    renderer = create(React.createElement(Probe))
+  })
   assert.equal(renderer.toJSON().props['data-theme'], 'light')
   assert.equal(query.addCalls, 1)
   assert.equal(query.listeners.size, 1)
@@ -81,11 +99,17 @@ test('a change event switches the rendered theme and keeps one subscription', as
   const query = fakeMediaQuery({ matches: false })
   withWindow(query)
   let renderer
-  await act(async () => { renderer = create(React.createElement(Probe)) })
+  await act(async () => {
+    renderer = create(React.createElement(Probe))
+  })
   assert.equal(renderer.toJSON().props['data-theme'], 'light')
-  await act(async () => { query.fire(true) })
+  await act(async () => {
+    query.fire(true)
+  })
   assert.equal(renderer.toJSON().props['data-theme'], 'dark')
-  await act(async () => { query.fire(false) })
+  await act(async () => {
+    query.fire(false)
+  })
   assert.equal(renderer.toJSON().props['data-theme'], 'light')
   assert.equal(query.addCalls, 1, 'a change event must not re-subscribe')
   assert.equal(query.wrongType, 0)
@@ -97,7 +121,9 @@ test('engines with only the legacy listener API subscribe and clean up through i
   const query = fakeMediaQuery({ matches: true, listenerApi: false })
   withWindow(query)
   let renderer
-  await act(async () => { renderer = create(React.createElement(Probe)) })
+  await act(async () => {
+    renderer = create(React.createElement(Probe))
+  })
   assert.equal(renderer.toJSON().props['data-theme'], 'dark')
   assert.equal(query.addCalls, 1)
   await act(async () => renderer.unmount())
@@ -109,15 +135,19 @@ test('engines with only the legacy listener API subscribe and clean up through i
 test('without matchMedia the hook stays on the default and never throws', async () => {
   globalThis.window = {}
   let renderer
-  await act(async () => { renderer = create(React.createElement(Probe)) })
+  await act(async () => {
+    renderer = create(React.createElement(Probe))
+  })
   assert.equal(renderer.toJSON().props['data-theme'], 'light')
   await act(async () => renderer.unmount())
   withoutWindow()
 })
 
-test('the hook only exists once in the source tree and is the one CodePreview imports', () => {
+test('CodePreview takes its theme from the shared useTheme hook', () => {
+  // useTheme reflects the theme actually applied to <html>, so a manual light/dark switch also
+  // updates the code-block highlighting; useSystemTheme alone no longer drives any component.
   const codePreview = readFileSync(new URL('../src/components/previews/CodePreview.tsx', import.meta.url), 'utf8')
-  assert.match(codePreview, /import useSystemTheme from '\.\.\/\.\.\/utils\/useSystemTheme'/)
+  assert.match(codePreview, /import useTheme from '\.\.\/\.\.\/utils\/useTheme'/)
   assert.doesNotMatch(codePreview, /react-use-system-theme/)
-  assert.match(codePreview, /const theme = useSystemTheme\(\)/)
+  assert.match(codePreview, /const theme = useTheme\(\)/)
 })

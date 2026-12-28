@@ -167,5 +167,7 @@
   "Microsoft account that owns the OneDrive being shared": "擁有被分享 OneDrive 的 Microsoft 帳戶",
   "Client secret of the same app registration (server only)": "同一應用程式註冊的用戶端密碼（僅伺服器端）",
   "TCP/TLS Redis connection string for token storage": "用於權杖儲存的 TCP/TLS Redis 連線字串",
-  "Public URL of this site, ending in /api/oauth": "本網站的公開位址，以 /api/oauth 結尾"
+  "Public URL of this site, ending in /api/oauth": "本網站的公開位址，以 /api/oauth 結尾",
+  "Switch to dark mode": "切換到深色模式",
+  "Switch to light mode": "切換到淺色模式"
 }

@@ -2,6 +2,13 @@
 @config '../../tailwind.config.js';
 
 /*
+ * Tailwind 4's dark variant defaults to `@media (prefers-color-scheme: dark)`. The theme toggle
+ * needs the class to be in control instead, so `dark:` utilities now key off `.dark` on <html>.
+ * The boot script in _document puts that class there before the first paint.
+ */
+@custom-variant dark (&:where(.dark, .dark *));
+
+/*
  * Tailwind 4 preflight resets borders with "border: 0 solid", so an element that
  * asks for "border" without naming a colour now falls back to currentColor (the
  * text colour). Tailwind 3 instead gave every element a #e4e4e7 (zinc-200)
@@ -73,21 +80,19 @@ code[class*='language-'] {
   --mi-tint: #e6edff;
   --mi-scrim: rgba(21, 27, 40, .38);
 }
-@media (prefers-color-scheme: dark) {
-  :root {
-    color-scheme: dark;
-    --mi-bg: #101115;
-    --mi-surface: #1d1f25;
-    --mi-surface-variant: #2b2e36;
-    --mi-text: #f2f3f6;
-    --mi-muted: #adb3c0;
-    --mi-primary: #9cbaff;
-    --mi-border: #3b3f49;
-    --mi-on-primary: #102856;
-    --mi-danger: #9e293c;
-    --mi-tint: #283754;
-    --mi-scrim: rgba(0, 0, 0, .62);
-  }
+:root.dark {
+  color-scheme: dark;
+  --mi-bg: #101115;
+  --mi-surface: #1d1f25;
+  --mi-surface-variant: #2b2e36;
+  --mi-text: #f2f3f6;
+  --mi-muted: #adb3c0;
+  --mi-primary: #9cbaff;
+  --mi-border: #3b3f49;
+  --mi-on-primary: #102856;
+  --mi-danger: #9e293c;
+  --mi-tint: #283754;
+  --mi-scrim: rgba(0, 0, 0, .62);
 }
 body { background: var(--mi-bg); color: var(--mi-text); }
 :where(a, button, input, select, textarea, [tabindex]):focus-visible {
