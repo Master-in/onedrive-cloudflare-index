@@ -286,7 +286,9 @@ docs/                仓库内笔记，见「文档」一节
 
 ## 许可与致谢
 
-本项目基于上游 [spencerwooo/onedrive-vercel-index](https://github.com/spencerwooo/onedrive-vercel-index) 开发，沿用 [MIT](LICENSE) 许可，原始作者与贡献者的署名一并保留。
+本项目基于上游 [spencerwooo/onedrive-vercel-index](https://github.com/spencerwooo/onedrive-vercel-index) 开发。本分支采用 [MIT + NO CLAUDE License (MITNC-1.0)](LICENSE)：它在 MIT 的基础上，禁止 Anthropic, PBC 及其关联方使用本作品（含训练、微调与文本/数据挖掘）。
+
+需要注意，这是**源码可见（source-available）许可，不是 OSI 认可的开源许可**——GitHub 会把仓库的 License 标注为 "Other"。上游原始作者与贡献者的署名一并保留。
 
 <div align="center">
   <img src="./public/footer.png" />
